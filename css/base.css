@@ -1,0 +1,194 @@
+/* Estilos base: colores (modo claro / oscuro), tipografía y elementos generales */
+:root {
+  color-scheme: light;
+  --brand: #b0123b;
+  --brand-strong: #8c0d2e;
+  --brand-soft: #fbeaef;
+  --on-brand: #ffffff;
+
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f8f9fb;
+  --surface-3: #eef0f4;
+  --border: #e2e5ea;
+  --border-strong: #cdd2da;
+  --text: #16181d;
+  --text-2: #555c6b;
+  --text-3: #808796;
+
+  --ok: #0f7b2c;
+  --ok-bg: #e5f5ea;
+  --warn: #8f5600;
+  --warn-bg: #fff3d6;
+  --danger: #b3261e;
+  --danger-bg: #fdecea;
+  --info: #1d5fbf;
+  --info-bg: #e7effc;
+  --neutral-bg: #eef0f4;
+
+  /* gráficos (paleta validada para daltonismo, en orden fijo) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-critical: #dc3c3d;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+
+  --wa-bg: #efeae2;
+  --wa-in: #ffffff;
+  --wa-out: #d9fdd3;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.07);
+  --shadow-lg: 0 10px 30px rgba(16, 24, 40, 0.12);
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --brand: #e3456b;
+  --brand-strong: #f06a8a;
+  --brand-soft: #3a1621;
+  --on-brand: #ffffff;
+
+  --bg: #0e0f12;
+  --surface: #17191e;
+  --surface-2: #1d2026;
+  --surface-3: #252931;
+  --border: #2b2f38;
+  --border-strong: #3a3f4b;
+  --text: #eceef2;
+  --text-2: #a7adba;
+  --text-3: #7c8392;
+
+  --ok: #53c556;
+  --ok-bg: #12301a;
+  --warn: #f2b84b;
+  --warn-bg: #352812;
+  --danger: #f07a72;
+  --danger-bg: #3b1714;
+  --info: #7fb0f5;
+  --info-bg: #142540;
+  --neutral-bg: #252931;
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --grid: #303030;
+  --axis: #474747;
+
+  --wa-bg: #0b141a;
+  --wa-in: #1f2c34;
+  --wa-out: #005c4b;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+h2 {
+  font-size: 1.05rem;
+}
+h3 {
+  font-size: 0.95rem;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--brand);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.muted {
+  color: var(--text-2);
+}
+.subtle {
+  color: var(--text-3);
+  font-size: 0.85rem;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 0.85em;
+}
+[hidden] {
+  display: none !important;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

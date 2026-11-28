@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pruebas unitarias · Vergara Intelligent Logistics</title>
+    <script>
+      try {
+        var t = JSON.parse(localStorage.getItem('vergara-il:theme'));
+        var dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <style>
+      .tests {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 28px 20px 60px;
+      }
+      .test {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 9px 0;
+        border-top: 1px solid var(--border);
+        font-size: 0.92rem;
+      }
+      .test:first-of-type {
+        border-top: 0;
+      }
+      .test .icon {
+        margin-top: 2px;
+      }
+      .test.ok .icon {
+        color: var(--ok);
+      }
+      .test.fail .icon {
+        color: var(--danger);
+      }
+      .test .err {
+        color: var(--danger);
+        font-family: var(--mono);
+        font-size: 0.82rem;
+      }
+      .test .ms {
+        margin-left: auto;
+        color: var(--text-3);
+        font-size: 0.8rem;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="tests">
+      <div class="page-head">
+        <div>
+          <a class="brand" href="index.html"><span class="brand-mark"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="brand-name">VERGARA <span>LOGISTICS</span></span></a>
+          <h1 style="margin-top: 18px">Pruebas unitarias</h1>
+          <p>Algoritmos de IA y reglas de negocio. No modifican los datos guardados de la aplicación.</p>
+        </div>
+        <button class="btn" id="rerun">Volver a ejecutar</button>
+      </div>
+      <div id="summary"></div>
+      <div id="results" class="stack"></div>
+    </main>
+
+    <script src="js/ml/utils.js"></script>
+    <script src="js/ml/regression.js"></script>
+    <script src="js/ml/astar.js"></script>
+    <script src="js/ml/kmeans.js"></script>
+    <script src="js/ml/dbscan.js"></script>
+    <script src="js/ml/decisionTree.js"></script>
+    <script src="js/ml/svm.js"></script>
+    <script src="js/ml/knn.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/services/storage.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/services/notifications.js"></script>
+    <script src="js/services/forecast.js"></script>
+    <script src="js/services/inventory.js"></script>
+    <script src="js/services/analytics.js"></script>
+    <script src="js/services/orders.js"></script>
+    <script src="js/services/routes.js"></script>
+    <script src="js/services/chatbot.js"></script>
+    <script src="js/services/export.js"></script>
+    <script src="tests/specs.js"></script>
+    <script src="tests/runner.js"></script>
+    <script>
+      (function () {
+        var ui = VIL.ui;
+        function run() {
+          var t0 = performance.now();
+          var results = VIL.runTests();
+          var total = performance.now() - t0;
+          var failed = results.filter(function (r) { return !r.ok; }).length;
+          document.getElementById('summary').innerHTML =
+            '<div class="alert ' + (failed ? 'alert-danger' : 'alert-ok') + '" role="status">' +
+            ui.icon(failed ? 'alertCircle' : 'checkCircle') +
+            '<span class="grow">' + (results.length - failed) + ' de ' + results.length + ' pruebas exitosas' +
+            '<span class="muted"> · ' + total.toFixed(0) + ' ms</span></span></div>';
+          var groups = {};
+          results.forEach(function (r) { (groups[r.group] = groups[r.group] || []).push(r); });
+          document.getElementById('results').innerHTML = Object.keys(groups).map(function (g) {
+            var list = groups[g];
+            var ok = list.filter(function (r) { return r.ok; }).length;
+            return '<section class="card"><div class="card-head"><h2>' + ui.esc(g) + '</h2>' +
+              ui.badge(ok === list.length ? 'ok' : 'danger', ok + '/' + list.length) + '</div>' +
+              list.map(function (r) {
+                return '<div class="test ' + (r.ok ? 'ok' : 'fail') + '">' + ui.icon(r.ok ? 'checkCircle' : 'alertCircle') +
+                  '<div>' + ui.esc(r.name) + (r.ok ? '' : '<div class="err">' + ui.esc(r.error) + '</div>') + '</div>' +
+                  '<span class="ms">' + r.ms.toFixed(1) + ' ms</span></div>';
+              }).join('') + '</section>';
+          }).join('');
+        }
+        document.getElementById('rerun').addEventListener('click', run);
+        run();
+      })();
+    </script>
+  </body>
+</html>

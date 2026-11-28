@@ -1,0 +1,118 @@
+# Vergara Intelligent Logistics
+
+Plataforma digital integrada para la gestión inteligente de **pedidos, inventarios y distribución** de **Distribuidora Vergara S.A.C.** (Puente Piedra, Lima).
+Proyecto del curso *Innovación y Transformación Digital (37104)*.
+
+Prototipo funcional hecho con **HTML, CSS y JavaScript puro**: no necesita instalar dependencias ni servidor, y guarda los datos en el navegador.
+Incluye **6 algoritmos de inteligencia artificial programados desde cero**, que se ejecutan en el navegador.
+
+## Cómo ejecutarlo
+
+**Opción 1: Visual Studio Code**
+1. Abra la carpeta del proyecto en Visual Studio Code.
+2. Instale la extensión **Live Server**.
+3. Haga clic derecho sobre `index.html` y elija **Open with Live Server**.
+
+**Opción 2:** abra `index.html` directamente en el navegador (doble clic).
+
+**Opción 3 (con Node.js):** `npm start` y luego abra http://localhost:3000
+
+## Flujo de demostración
+
+1. **Ventas** (o **Cliente**): arme un pedido y confírmelo. El stock baja, el cliente recibe una notificación y la IA asigna un nivel de riesgo.
+2. **Almacén**: revise las alertas de reorden, pulse **Generar reposición (EOQ)**, registre movimientos por código de barras y marque el pedido como preparado en **Picking**.
+3. **Repartidor**: revise la ruta optimizada en el mapa, escriba quién recibe, firme en el recuadro, tome la foto y confirme la entrega.
+4. **Gerencia**: revise los 6 indicadores, la demanda proyectada y la pantalla **Inteligencia artificial**.
+5. **Cliente**: pregunte al asistente: "¿Hay arroz?" o "Estado de mi pedido".
+
+El botón **Reiniciar demostración** (en el acceso o en el dashboard) restaura los datos iniciales.
+
+## Roles y control de acceso
+
+| Rol | Pantallas | Acciones principales |
+|---|---|---|
+| Cliente | Portal de Clientes, Asistente | Registrar pedidos, ver su estado y recibir notificaciones |
+| Ventas | Portal de Clientes, Ventas | Registrar pedidos por cuenta del cliente; revisar y exportar ventas |
+| Almacén | Almacén | Registrar movimientos, generar reposición y preparar pedidos |
+| Repartidor | Distribución | Seguir la ruta del día y confirmar entregas |
+| Gerencia | Dashboard, IA, Ventas, Almacén, Distribución | Consultar indicadores y supervisar todas las operaciones |
+
+Si un rol intenta abrir una pantalla que no le corresponde (por ejemplo, escribiendo la dirección), se le redirige a la suya.
+
+## Reglas de negocio implementadas
+
+- **Validación de stock:** no se confirma un pedido que supere el stock; el inventario se descuenta al confirmar. Si un producto está agotado, se sugiere una alternativa de la misma categoría.
+- **Reposición:** alerta al llegar al punto de reorden; la cantidad se calcula con **EOQ = √(2·D·S / H)**. D es la demanda anual proyectada por la IA, S = S/ 30 por pedido y H = 25 % del costo unitario al año.
+- **Predicción de demanda:** regresión lineal sobre 52 semanas de ventas; cada venta nueva reentrena el modelo.
+- **Ruta de reparto:** A* (óptima) comparada con vecino más cercano.
+- **Notificaciones:** al confirmar, preparar y entregar el pedido.
+- **Confirmación de entrega:** requiere el nombre de quien recibe, la **firma digital** (trazada en pantalla) y la **foto de entrega** (cámara del celular).
+
+## Inteligencia artificial
+
+| Algoritmo | Uso en el negocio | Resultado con los datos de demostración* |
+|---|---|---|
+| Regresión lineal (gradiente descendente) | Demanda a 30 días → EOQ y cobertura | R² entre 0.01 y 0.60 según el producto (Arroz 0.59, Avena 0.60) |
+| A* con heurística de árbol de expansión mínima + Haversine | Ruta de reparto más corta | 8 paradas: **34.18 km vs 40.56 km** con vecino más cercano (**15.7 %** de ahorro), ~5 ms |
+| K-Means (k-means++) | Segmentos: VIP, Recurrentes, Ocasionales, En riesgo | Silueta **0.61** · 18 clientes (4 / 4 / 6 / 4) |
+| DBSCAN | Pedidos atípicos (fraude o error de digitación) | 5 atípicos entre 296 pedidos recientes |
+| Árbol de decisión (CART, Gini) | Riesgo del pedido: Bajo / Medio / Alto | **87.6 %** de precisión (validación cruzada de 5 particiones, 3 clases, 964 pedidos) |
+| SVM lineal y KNN (k = 5) | Comparación con el árbol (tarea binaria: ¿requiere revisión?) | Árbol 90.8 % · KNN 87.1 % · SVM 78.4 % (referencia sin modelo: 52.8 %) |
+
+\* Los modelos se entrenan con un histórico simulado de 12 meses (964 pedidos de 18 bodegas de Lima Norte), generado con semilla fija. Las cifras se calculan en vivo en la pantalla **Inteligencia artificial**. Pueden variar ligeramente según la fecha (la estacionalidad usa el calendario real) y cambian a medida que se registran pedidos.
+
+> **Nota para el informe:** la sección 7.3 del avance menciona otras cifras (A* 14.0 % con 27.47 vs 31.96 km, R² 0.52–0.87, silueta 0.65, árbol 70 %, SVM/KNN 100 %). Conviene actualizarlas con los valores de la tabla anterior, que son los que muestra el prototipo.
+
+## Mejoras de la validación con usuarios (sección 6.7)
+
+| Observación | Implementación |
+|---|---|
+| Visualización más clara del stock | Barra de stock con marca del punto de reorden, unidades visibles y etiquetas con ícono (Disponible / Stock bajo / Agotado) |
+| Búsqueda de productos más rápida | Búsqueda instantánea sin tildes y filtros rápidos por categoría y disponibilidad |
+| Formularios con solo lo relevante | Cantidades con botones +1 / +10; el cliente elige su bodega una sola vez; el escaneo pide solo código y cantidad |
+| Reorganización de menús | Menú superior por rol; pestañas Inventario / Picking / Historial en el almacén |
+| Indicadores visuales de estado | Seguimiento del pedido por pasos, etiquetas de estado y de riesgo con ícono, contadores en el menú |
+
+## Estructura del proyecto (4 capas)
+
+```
+index.html              Estructura de la página y carga de los scripts
+tests.html              Pruebas unitarias en el navegador
+css/                    base.css (colores, modo claro/oscuro) · layout.css · components.css
+js/ml/                  Capa de Machine Learning: regression, astar, kmeans, dbscan, decisionTree, svm, knn, utils
+js/data.js              Capa de Datos: productos, clientes, roles, parámetros e histórico de 12 meses
+js/state.js             Estado de la aplicación (se guarda en el navegador)
+js/services/            Capa de Servicios: inventario, pedidos, rutas, predicción, analítica, chatbot,
+                        notificaciones, exportación y almacenamiento
+js/views/               Capa de Vistas: acceso, cliente, asistente, ventas, almacén, distribución,
+                        dashboard e IA
+js/ui.js                Formato, íconos, mensajes y gráficos SVG
+js/main.js              Menú por rol, control de acceso y renderizado
+tests/                  Casos de prueba y ejecutor para Node
+```
+
+## Pruebas
+
+- **Navegador:** abra `tests.html` (también hay un acceso desde la pantalla *Inteligencia artificial*).
+- **Terminal:** `npm test`. Se ejecutan **36 pruebas** de los 6 algoritmos y de las reglas de negocio.
+- **Integración continua:** GitHub Actions ejecuta las pruebas en cada `push` (`.github/workflows/tests.yml`).
+
+## Despliegue en Vercel
+
+1. En [vercel.com](https://vercel.com), **Add New → Project** e importe este repositorio de GitHub.
+2. Framework Preset: **Other**. No requiere comando de build ni carpeta de salida.
+3. **Deploy.** Cada `push` publica una nueva versión automáticamente.
+
+## Componentes reales y simulados
+
+| Componente | En el prototipo | En la solución final |
+|---|---|---|
+| Predicción de demanda | Regresión lineal (gradiente descendente) | Prophet o ARIMA |
+| Optimización de rutas | A* exacto con distancias Haversine | Google OR-Tools con GPS real y ventanas horarias |
+| Chatbot | Intención por palabras clave | Procesamiento de lenguaje natural vía WhatsApp |
+| Notificaciones | Mensajes en pantalla | Correo electrónico y WhatsApp |
+| Foto y firma de entrega | Cámara del celular y firma en pantalla (se guardan en el navegador) | Almacenamiento en AWS S3 |
+| Datos y seguridad | Navegador (localStorage), roles simulados | PostgreSQL, API REST con JWT y autenticación real |
+
+---
+Equipo: Espinoza Cuadros, Rodrigo Diego · Pacheco Farfan, Moris Antony · Saldaña León, Flavio Miguel · Santa Cruz Almeyda, José Leonardo — Lima, Perú, 2026.
