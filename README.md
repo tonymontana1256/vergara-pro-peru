@@ -3,6 +3,9 @@
 Plataforma digital integrada para la gestión inteligente de **pedidos, inventarios y distribución** de **Distribuidora Vergara S.A.C.** (Puente Piedra, Lima).
 Proyecto del curso *Innovación y Transformación Digital (37104)*.
 
+**Página publicada:** https://tonymontana1256.github.io/vergara-pro-peru/
+**Repositorio:** https://github.com/tonymontana1256/vergara-pro-peru
+
 Prototipo funcional hecho con **HTML, CSS y JavaScript puro**: no necesita instalar dependencias ni servidor, y guarda los datos en el navegador.
 Incluye **6 algoritmos de inteligencia artificial programados desde cero**, que se ejecutan en el navegador.
 
@@ -95,13 +98,15 @@ tests/                  Casos de prueba y ejecutor para Node
 
 - **Navegador:** abra `tests.html` (también hay un acceso desde la pantalla *Inteligencia artificial*).
 - **Terminal:** `npm test`. Se ejecutan **36 pruebas** de los 6 algoritmos y de las reglas de negocio.
-- **Integración continua:** GitHub Actions ejecuta las pruebas en cada `push` (`.github/workflows/tests.yml`).
+- **Integración continua:** GitHub Actions ejecuta las pruebas en cada `push` y, si pasan, publica la página (`.github/workflows/tests.yml`).
 
-## Despliegue en Vercel
+## Publicación en GitHub Pages
 
-1. En [vercel.com](https://vercel.com), **Add New → Project** e importe este repositorio de GitHub.
-2. Framework Preset: **Other**. No requiere comando de build ni carpeta de salida.
-3. **Deploy.** Cada `push` publica una nueva versión automáticamente.
+La página se publica gratis con **GitHub Pages** en https://tonymontana1256.github.io/vergara-pro-peru/
+
+- Cada `push` a la rama principal ejecuta las pruebas en GitHub Actions; si pasan, el código se copia a la rama `gh-pages` y GitHub publica la nueva versión en uno o dos minutos.
+- El archivo `.nojekyll` indica a GitHub que publique los archivos tal cual, sin procesarlos.
+- Configuración (ya hecha): *Settings → Pages → Source: Deploy from a branch → `gh-pages` / (root)*.
 
 ## Componentes reales y simulados
 
