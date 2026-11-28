@@ -27,6 +27,7 @@ const files = [
   'js/services/routes.js',
   'js/services/chatbot.js',
   'js/services/export.js',
+  'js/services/cart.js',
   'tests/specs.js',
   'tests/runner.js',
 ];

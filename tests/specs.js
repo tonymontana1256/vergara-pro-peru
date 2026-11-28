@@ -327,6 +327,32 @@
     assert(csv.includes('"x, y","dijo ""hola"""'), 'Comillas escapadas');
   });
 
+  test('Tienda', 'El carrito nunca supera el stock disponible', () => {
+    const cart = S().cart;
+    const stock = VIL.store.state.stock.P14;
+    equal(cart.add('P14', 5), 5, 'Agrega 5');
+    equal(cart.set('P14', stock + 50), stock, 'Se limita al stock');
+    equal(cart.add('P14', -stock), 0, 'Se puede vaciar');
+    equal(cart.count(), 0, 'Carrito vacío');
+  });
+
+  test('Tienda', 'Fecha de entrega: día siguiente, después del corte +2 días y nunca domingo', () => {
+    const at = (y, m, d, h) => new Date(y, m - 1, d, h).getTime();
+    const dd = (ts) => S().catalog.deliveryDate(ts);
+    equal(dd(at(2026, 11, 25, 10)).getDate(), 26, 'Miércoles 10:00 → jueves');
+    equal(dd(at(2026, 11, 25, 16)).getDate(), 27, 'Miércoles 16:00 → viernes');
+    equal(dd(at(2026, 11, 28, 10)).getDate(), 30, 'Sábado 10:00 → lunes (domingo no se reparte)');
+  });
+
+  test('Tienda', 'Más vendidos y "comprar de nuevo" salen del histórico real', () => {
+    const best = S().catalog.bestSellers(16);
+    for (let i = 1; i < best.length; i++) assert(S().catalog.soldLastMonth(best[i - 1].id) >= S().catalog.soldLastMonth(best[i].id), 'Orden descendente');
+    const usual = S().catalog.usualFor('C01', 3);
+    equal(usual.length, 3, 'Tres productos habituales');
+    const tops = S().catalog.topByCategory();
+    equal(Object.keys(tops).length, VIL.data.categories.length, 'Un n.º 1 por categoría');
+  });
+
   test('Recomendaciones', 'Sugiere productos complementarios que no están en el carrito', () => {
     const recs = S().orders.recommendations(['P01'], 3);
     assert(recs.length > 0, 'Hay recomendaciones');

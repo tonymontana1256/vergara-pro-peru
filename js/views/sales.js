@@ -41,7 +41,7 @@
       <div class="page-head">
         <div><h1>Panel de Ventas</h1><p>Pedidos registrados, ventas por cliente y reportes para Excel.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${ctx.role === 'ventas' ? `<a class="btn btn-primary" href="#/portal">${ui.icon('plus')}Nuevo pedido</a>` : ''}
+          ${ctx.role === 'ventas' ? `<a class="btn btn-primary" href="#/tienda">${ui.icon('plus')}Nuevo pedido</a>` : ''}
           <button class="btn" data-action="export">${ui.icon('download')}Exportar pedidos (CSV)</button>
         </div>
       </div>

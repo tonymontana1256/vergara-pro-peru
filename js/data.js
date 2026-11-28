@@ -29,16 +29,18 @@
     cutoffHour: 14, // pedidos confirmados antes de esta hora salen al día siguiente
   };
 
+  // Cada rol ve solo sus pantallas. La tienda (con producto y carrito) es pública para explorar;
+  // para confirmar un pedido hay que ingresar como Cliente o Ventas.
   const roles = {
     cliente: {
       label: 'Cliente',
-      desc: 'Realiza pedidos y consulta su estado',
-      screens: ['portal', 'asistente'],
+      desc: 'Compra en la tienda y sigue sus pedidos',
+      screens: ['tienda', 'pedidos', 'asistente'],
     },
     ventas: {
       label: 'Ventas',
-      desc: 'Registra pedidos y revisa ventas',
-      screens: ['portal', 'ventas'],
+      desc: 'Registra pedidos por cuenta del cliente y revisa ventas',
+      screens: ['tienda', 'pedidos', 'ventas'],
     },
     almacen: {
       label: 'Almacén',
@@ -90,6 +92,56 @@
     keywords,
     gen: { pop, qty, trend, season },
   }));
+
+  // Ilustración de cada producto (se dibuja en SVG, sin imágenes externas)
+  const art = {
+    P01: { shape: 'bag', body: '#f4efe4', accent: '#b0123b', label: 'ARROZ', size: '5 kg' },
+    P02: { shape: 'bottle', body: '#f3c623', accent: '#b0123b', label: 'ACEITE', size: '1 L' },
+    P03: { shape: 'bag', body: '#c08a52', accent: '#5b3a1e', label: 'AZÚCAR', size: '1 kg' },
+    P04: { shape: 'pouch', body: '#f2d27c', accent: '#1d4fa3', label: 'FIDEOS', size: '500 g' },
+    P05: { shape: 'can', body: '#1f5fbf', accent: '#ffffff', label: 'LECHE', size: '400 g' },
+    P06: { shape: 'tin', body: '#c62828', accent: '#f5f5f5', label: 'ATÚN', size: '170 g' },
+    P07: { shape: 'canister', body: '#d9b44a', accent: '#6b4a12', label: 'AVENA', size: '900 g' },
+    P08: { shape: 'bag', body: '#9c7a46', accent: '#2f5d2f', label: 'LENTEJAS', size: '1 kg' },
+    P09: { shape: 'bag', body: '#eef3fa', accent: '#1565c0', label: 'SAL', size: '1 kg' },
+    P10: { shape: 'box', body: '#e9b949', accent: '#b71c1c', label: 'SODA', size: 'x6' },
+    P11: { shape: 'bottle', body: '#3a1a10', accent: '#c62828', label: 'GASEOSA', size: '3 L', tall: true },
+    P12: { shape: 'bottle', body: '#cfe7fb', accent: '#1565c0', label: 'AGUA', size: '2.5 L', tall: true },
+    P13: { shape: 'pouch', body: '#1f6fd1', accent: '#ffd54f', label: 'DETERGENTE', size: '900 g' },
+    P14: { shape: 'bars', body: '#f6bfd3', accent: '#ad1457', label: 'JABÓN', size: 'x3' },
+    P15: { shape: 'rolls', body: '#ffffff', accent: '#1e88e5', label: 'PAPEL', size: 'x4' },
+    P16: { shape: 'jar', body: '#4e342e', accent: '#b0123b', label: 'CAFÉ', size: '180 g' },
+  };
+  products.forEach((p) => (p.art = art[p.id]));
+
+  // Descripción por categoría ("Acerca de este producto")
+  const about = {
+    Abarrotes: [
+      'Producto de primera necesidad y alta rotación en bodegas y minimarkets.',
+      'Ideal para la reposición semanal: pida por unidad o por volumen.',
+      'Conservar en un lugar fresco y seco, lejos de la humedad.',
+    ],
+    Lácteos: [
+      'Leche evaporada entera, la más pedida para el desayuno familiar.',
+      'Lata resistente al transporte y al almacenamiento prolongado.',
+      'Una vez abierta, refrigerar y consumir en 48 horas.',
+    ],
+    Bebidas: [
+      'Formato familiar de alta rotación, con picos de demanda en verano.',
+      'La IA de Vergara anticipa la temporada para que no le falte stock.',
+      'Mantener lejos del sol directo.',
+    ],
+    Limpieza: [
+      'Para el lavado diario de ropa a mano o en lavadora.',
+      'Rinde más por kilo que los formatos pequeños.',
+      'Mantener fuera del alcance de los niños.',
+    ],
+    'Cuidado personal': [
+      'Paquete múltiple con mejor precio por unidad.',
+      'Producto de reposición constante en bodegas de barrio.',
+      'Almacenar en un lugar seco.',
+    ],
+  };
 
   // Arquetipos que usa el generador: frecuencia (pedidos/mes), tamaño y amplitud de canasta
   const archetypes = {
@@ -253,6 +305,7 @@
     params,
     roles,
     categories,
+    about,
     products,
     customers,
     archetypes,

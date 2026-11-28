@@ -330,5 +330,130 @@
     return `<span class="meter meter-${tone}" aria-hidden="true"><span class="meter-fill" style="width:${w}%"></span><span class="meter-mark" style="left:${mark}%"></span></span>`;
   };
 
+  /* ---------- Tienda: ilustraciones, precios y entregas ---------- */
+
+  function mix(hex, target, amt) {
+    const h = hex.replace('#', '');
+    const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (target - v) * amt));
+    return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  const shade = (hex, amt) => mix(hex, 0, amt);
+  const tint = (hex, amt) => mix(hex, 255, amt);
+  function isLight(hex) {
+    const n = parseInt(hex.replace('#', ''), 16);
+    return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 170;
+  }
+
+  function label(a, x, y, w, h, bg) {
+    const fill = bg || a.accent;
+    const ink = isLight(fill) ? '#1c1c1c' : '#ffffff';
+    const fs = Math.min(12, (w - 6) / (a.label.length * 0.66));
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${fill}"/>
+      <text x="${x + w / 2}" y="${y + h / 2 + (h > 24 ? -1 : 3)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="800" fill="${ink}" font-family="system-ui,sans-serif" letter-spacing=".3">${ui.esc(a.label)}</text>
+      ${h > 24 ? `<text x="${x + w / 2}" y="${y + h / 2 + 10}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${ink}" opacity=".85" font-family="system-ui,sans-serif">${ui.esc(a.size)}</text>` : ''}`;
+  }
+
+  const drawers = {
+    bag(a, g) {
+      return `<path d="M28 28 C30 22 90 22 92 28 L99 100 C99 109 21 109 21 100 Z" fill="url(#${g})" stroke="${shade(a.body, 0.28)}" stroke-width="1.2"/>
+        <path d="M30 28 L33 13 L87 13 L90 28 Z" fill="${shade(a.body, 0.06)}" stroke="${shade(a.body, 0.28)}" stroke-width="1.2"/>
+        <polyline points="33,13 37,17 41,13 45,17 49,13 53,17 57,13 61,17 65,13 69,17 73,13 77,17 81,13 85,17 87,13" fill="none" stroke="${shade(a.body, 0.3)}" stroke-width="1"/>
+        ${label(a, 31, 50, 58, 34)}`;
+    },
+    pouch(a, g) {
+      return `<path d="M31 20 L89 20 L95 100 Q60 110 25 100 Z" fill="url(#${g})" stroke="${shade(a.body, 0.3)}" stroke-width="1.2"/>
+        <rect x="31" y="13" width="58" height="9" rx="2" fill="${shade(a.body, 0.15)}"/>
+        <circle cx="60" cy="31" r="3" fill="#fff" opacity=".7"/>
+        ${label(a, 31, 48, 58, 34)}`;
+    },
+    bottle(a, g) {
+      const top = a.tall ? 30 : 42;
+      const light = isLight(a.body);
+      return `<rect x="52" y="${top - 22}" width="16" height="13" rx="2" fill="${tint(a.body, 0.25)}" stroke="${shade(a.body, 0.3)}"/>
+        <rect x="50" y="${top - 30}" width="20" height="9" rx="2.5" fill="${a.accent}"/>
+        <path d="M44 ${top + 6} Q44 ${top - 6} 53 ${top - 9} L67 ${top - 9} Q76 ${top - 6} 76 ${top + 6} Z" fill="url(#${g})" stroke="${shade(a.body, 0.3)}"/>
+        <rect x="40" y="${top + 4}" width="40" height="${106 - top}" rx="9" fill="url(#${g})" stroke="${shade(a.body, light ? 0.3 : 0.4)}" stroke-width="1.2"/>
+        <rect x="46" y="${top + 10}" width="4" height="${80 - top}" rx="2" fill="#fff" opacity=".35"/>
+        ${label(a, 40, a.tall ? 58 : 64, 40, 28, light ? a.accent : '#ffffff')}`;
+    },
+    can(a, g) {
+      return `<rect x="33" y="30" width="54" height="70" fill="url(#${g})" stroke="${shade(a.body, 0.35)}"/>
+        <ellipse cx="60" cy="100" rx="27" ry="7" fill="${shade(a.body, 0.2)}"/>
+        <ellipse cx="60" cy="30" rx="27" ry="7" fill="#d9dde3" stroke="#9aa1ab"/>
+        <ellipse cx="60" cy="30" rx="21" ry="4.5" fill="none" stroke="#9aa1ab"/>
+        ${label(a, 33, 50, 54, 32, a.accent === '#ffffff' ? '#ffffff' : a.accent)}`;
+    },
+    tin(a, g) {
+      return `<rect x="24" y="54" width="72" height="30" fill="url(#${g})" stroke="${shade(a.body, 0.35)}"/>
+        <ellipse cx="60" cy="84" rx="36" ry="10" fill="${shade(a.body, 0.25)}"/>
+        <ellipse cx="60" cy="54" rx="36" ry="10" fill="#d4d8de" stroke="#9aa1ab"/>
+        <ellipse cx="72" cy="52" rx="8" ry="3" fill="none" stroke="#8a9099" stroke-width="2"/>
+        <text x="60" y="74" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${ui.esc(a.label)}</text>`;
+    },
+    canister(a, g) {
+      return `<rect x="34" y="28" width="52" height="76" rx="4" fill="url(#${g})" stroke="${shade(a.body, 0.3)}"/>
+        <rect x="32" y="20" width="56" height="12" rx="3" fill="${a.accent}"/>
+        ${label(a, 34, 52, 52, 32, '#fff8e6')}`;
+    },
+    box(a, g) {
+      return `<path d="M18 44 L34 30 L104 30 L88 44 Z" fill="${tint(a.body, 0.25)}" stroke="${shade(a.body, 0.3)}"/>
+        <path d="M88 44 L104 30 L104 82 L88 96 Z" fill="${shade(a.body, 0.18)}" stroke="${shade(a.body, 0.3)}"/>
+        <rect x="18" y="44" width="70" height="52" fill="url(#${g})" stroke="${shade(a.body, 0.3)}"/>
+        ${label(a, 24, 54, 58, 32)}`;
+    },
+    bars(a, g) {
+      return `<rect x="16" y="38" width="88" height="54" rx="10" fill="${tint(a.body, 0.4)}" stroke="${shade(a.body, 0.25)}"/>
+        ${[0, 1, 2].map((i) => `<rect x="${22 + i * 27}" y="46" width="23" height="38" rx="9" fill="url(#${g})" stroke="${shade(a.body, 0.2)}"/>`).join('')}
+        ${label(a, 26, 58, 68, 16)}`;
+    },
+    rolls(a) {
+      const roll = (x, y) => `<rect x="${x}" y="${y}" width="34" height="38" rx="5" fill="#ffffff" stroke="#c5ccd6"/>
+        <ellipse cx="${x + 17}" cy="${y + 3}" rx="16" ry="4" fill="#eef1f5" stroke="#c5ccd6"/><ellipse cx="${x + 17}" cy="${y + 3}" rx="5" ry="1.6" fill="#b9c1cc"/>`;
+      return `<rect x="20" y="20" width="80" height="86" rx="8" fill="${tint(a.accent, 0.85)}" stroke="${tint(a.accent, 0.4)}"/>
+        ${roll(24, 26)}${roll(62, 26)}${roll(24, 64)}${roll(62, 64)}
+        ${label(a, 30, 58, 60, 16)}`;
+    },
+    jar(a, g) {
+      return `<rect x="36" y="20" width="48" height="16" rx="3" fill="${a.accent}" stroke="${shade(a.accent, 0.3)}"/>
+        <rect x="32" y="34" width="56" height="70" rx="9" fill="url(#${g})" stroke="${shade(a.body, 0.4)}"/>
+        <rect x="38" y="40" width="4" height="56" rx="2" fill="#fff" opacity=".25"/>
+        ${label(a, 32, 54, 56, 32, '#f3e2cc')}`;
+    },
+  };
+
+  /** Ilustración SVG del producto. */
+  ui.productArt = function (p, { cls = '' } = {}) {
+    const a = p.art || { shape: 'box', body: '#cccccc', accent: '#b0123b', label: p.name, size: '' };
+    const g = `va-${p.id}`;
+    return `<svg class="art ${cls}" viewBox="0 0 120 120" role="img" aria-label="${ui.esc(p.name)}">
+      <defs><linearGradient id="${g}" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="${shade(a.body, 0.1)}"/><stop offset=".45" stop-color="${tint(a.body, 0.18)}"/><stop offset="1" stop-color="${shade(a.body, 0.16)}"/>
+      </linearGradient></defs>
+      <ellipse cx="60" cy="110" rx="38" ry="4.5" fill="#000" opacity=".1"/>
+      ${(drawers[a.shape] || drawers.box)(a, g)}</svg>`;
+  };
+
+  /** Precio estilo tienda: S/ 24 con céntimos en superíndice. */
+  ui.price = function (v, { size = '' } = {}) {
+    const [int, dec] = Number(v || 0).toFixed(2).split('.');
+    return `<span class="price ${size}" aria-label="${ui.money(v)}"><span class="price-cur">S/</span><span class="price-int">${ui.num(Number(int))}</span><span class="price-dec">${dec}</span></span>`;
+  };
+
+  /** "Más de 500 comprados el mes pasado" (a partir de las ventas reales del histórico). */
+  ui.boughtLabel = function (units) {
+    const steps = [1000, 500, 400, 300, 200, 100, 50];
+    const t = steps.find((s) => units >= s);
+    return t ? `Más de ${ui.num(t)} comprados el mes pasado` : '';
+  };
+
+  ui.deliveryText = function (date) {
+    const d = new Date(date);
+    const today = new Date();
+    const diff = Math.round((new Date(d.toDateString()) - new Date(today.toDateString())) / 86400000);
+    const day = d.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' });
+    return diff === 1 ? `mañana, ${day}` : diff === 2 ? `pasado mañana, ${day}` : day;
+  };
+
   VIL.ui = ui;
 })();

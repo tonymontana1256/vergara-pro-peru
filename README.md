@@ -20,13 +20,24 @@ Incluye **6 algoritmos de inteligencia artificial programados desde cero**, que 
 
 **Opción 3 (con Node.js):** `npm start` y luego abra http://localhost:3000
 
+## Tienda en línea
+
+La página abre en la **Tienda Vergara**, con el estilo de las grandes tiendas en línea y la identidad de Vergara:
+
+- Cabecera con buscador por categoría, "Entregar en" (la bodega del cliente), cuenta y rol, pedidos y carrito.
+- Inicio con portada, "Comprar de nuevo", "Lo más vendido en Lima Norte" y **"Recomendado para tu bodega"** (IA).
+- Tarjetas con ilustración del producto, precio, "Más de N comprados el mes pasado" (ventas reales del histórico), fecha de entrega y stock visible.
+- Detalle del producto con caja de compra, "Comprar ahora", compra por volumen (+6, +12, +24) y **"Comprados juntos habitualmente"** (IA).
+- Carrito → revisión → confirmación, y **Mis pedidos** con seguimiento, foto de entrega y "Volver a comprar".
+- Se puede explorar como invitado; para confirmar un pedido hay que identificarse como Cliente o Ventas.
+
 ## Flujo de demostración
 
-1. **Ventas** (o **Cliente**): arme un pedido y confírmelo. El stock baja, el cliente recibe una notificación y la IA asigna un nivel de riesgo.
+1. **Cliente** (o **Ventas**, eligiendo la bodega en "Comprando para"): busque productos, agréguelos al carrito y confirme el pedido. El stock baja, el cliente recibe una notificación y la IA asigna un nivel de riesgo.
 2. **Almacén**: revise las alertas de reorden, pulse **Generar reposición (EOQ)**, registre movimientos por código de barras y marque el pedido como preparado en **Picking**.
 3. **Repartidor**: revise la ruta optimizada en el mapa, escriba quién recibe, firme en el recuadro, tome la foto y confirme la entrega.
 4. **Gerencia**: revise los 6 indicadores, la demanda proyectada y la pantalla **Inteligencia artificial**.
-5. **Cliente**: pregunte al asistente: "¿Hay arroz?" o "Estado de mi pedido".
+5. **Cliente**: revise **Mis pedidos** (con la foto de entrega) y pregunte al asistente: "¿Hay arroz?" o "Estado de mi pedido".
 
 El botón **Reiniciar demostración** (en el acceso o en el dashboard) restaura los datos iniciales.
 
@@ -34,8 +45,9 @@ El botón **Reiniciar demostración** (en el acceso o en el dashboard) restaura 
 
 | Rol | Pantallas | Acciones principales |
 |---|---|---|
-| Cliente | Portal de Clientes, Asistente | Registrar pedidos, ver su estado y recibir notificaciones |
-| Ventas | Portal de Clientes, Ventas | Registrar pedidos por cuenta del cliente; revisar y exportar ventas |
+| Invitado | Tienda, detalle de producto, carrito | Explorar el catálogo y armar el carrito |
+| Cliente | Tienda, Mis pedidos, Asistente | Comprar, seguir sus pedidos y recibir notificaciones |
+| Ventas | Tienda, Pedidos del cliente, Panel de ventas | Registrar pedidos por cuenta del cliente; revisar y exportar ventas |
 | Almacén | Almacén | Registrar movimientos, generar reposición y preparar pedidos |
 | Repartidor | Distribución | Seguir la ruta del día y confirmar entregas |
 | Gerencia | Dashboard, IA, Ventas, Almacén, Distribución | Consultar indicadores y supervisar todas las operaciones |
@@ -72,8 +84,8 @@ Si un rol intenta abrir una pantalla que no le corresponde (por ejemplo, escribi
 |---|---|
 | Visualización más clara del stock | Barra de stock con marca del punto de reorden, unidades visibles y etiquetas con ícono (Disponible / Stock bajo / Agotado) |
 | Búsqueda de productos más rápida | Búsqueda instantánea sin tildes y filtros rápidos por categoría y disponibilidad |
-| Formularios con solo lo relevante | Cantidades con botones +1 / +10; el cliente elige su bodega una sola vez; el escaneo pide solo código y cantidad |
-| Reorganización de menús | Menú superior por rol; pestañas Inventario / Picking / Historial en el almacén |
+| Formularios con solo lo relevante | Agregar al carrito con un clic y compra por volumen; el cliente elige su bodega una sola vez; el escaneo pide solo código y cantidad |
+| Reorganización de menús | Cabecera tipo tienda en línea con buscador y menú por rol; pestañas Inventario / Picking / Historial en el almacén |
 | Indicadores visuales de estado | Seguimiento del pedido por pasos, etiquetas de estado y de riesgo con ícono, contadores en el menú |
 
 ## Estructura del proyecto (4 capas)
@@ -81,14 +93,14 @@ Si un rol intenta abrir una pantalla que no le corresponde (por ejemplo, escribi
 ```
 index.html              Estructura de la página y carga de los scripts
 tests.html              Pruebas unitarias en el navegador
-css/                    base.css (colores, modo claro/oscuro) · layout.css · components.css
+css/                    base.css (colores, modo claro/oscuro) · layout.css · components.css · store.css (tienda)
 js/ml/                  Capa de Machine Learning: regression, astar, kmeans, dbscan, decisionTree, svm, knn, utils
 js/data.js              Capa de Datos: productos, clientes, roles, parámetros e histórico de 12 meses
 js/state.js             Estado de la aplicación (se guarda en el navegador)
-js/services/            Capa de Servicios: inventario, pedidos, rutas, predicción, analítica, chatbot,
-                        notificaciones, exportación y almacenamiento
-js/views/               Capa de Vistas: acceso, cliente, asistente, ventas, almacén, distribución,
-                        dashboard e IA
+js/services/            Capa de Servicios: inventario, pedidos, carrito y catálogo, rutas, predicción,
+                        analítica, chatbot, notificaciones, exportación y almacenamiento
+js/views/               Capa de Vistas: acceso, tienda, producto, carrito, pedidos, asistente, ventas,
+                        almacén, distribución, dashboard e IA
 js/ui.js                Formato, íconos, mensajes y gráficos SVG
 js/main.js              Menú por rol, control de acceso y renderizado
 tests/                  Casos de prueba y ejecutor para Node
@@ -97,7 +109,7 @@ tests/                  Casos de prueba y ejecutor para Node
 ## Pruebas
 
 - **Navegador:** abra `tests.html` (también hay un acceso desde la pantalla *Inteligencia artificial*).
-- **Terminal:** `npm test`. Se ejecutan **36 pruebas** de los 6 algoritmos y de las reglas de negocio.
+- **Terminal:** `npm test`. Se ejecutan **39 pruebas** de los 6 algoritmos y de las reglas de negocio.
 - **Integración continua:** GitHub Actions ejecuta las pruebas en cada `push` y, si pasan, publica la página (`.github/workflows/tests.yml`).
 
 ## Publicación en GitHub Pages

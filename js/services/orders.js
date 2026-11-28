@@ -69,7 +69,7 @@
       order.items.forEach((it) => inv.move(it.productId, -it.qty, `Venta pedido #${id}`, id));
       order.risk = VIL.services.analytics.classify(order);
       store.state.orders.push(order);
-      VIL.services.notifications.push(customerId, id, `Pedido #${id} confirmado (${VIL.ui.money(order.total)}). Entrega estimada: ${this.eta(order.createdAt)}.`);
+      VIL.services.notifications.push(customerId, id, `Pedido #${id} confirmado (${VIL.ui.money(order.total)}). Entrega estimada: ${this.eta(order.createdAt).replace(/\.$/, '')}.`);
       VIL.services.analytics.invalidate('anomalies');
 
       // productos que cruzaron el punto de reorden con este pedido
@@ -81,8 +81,8 @@
     },
 
     eta(ts) {
-      const h = new Date(ts).getHours();
-      return h < VIL.data.params.cutoffHour ? 'mañana' : 'pasado mañana';
+      if (VIL.services.catalog) return VIL.ui.deliveryText(VIL.services.catalog.deliveryDate(ts));
+      return new Date(ts).getHours() < VIL.data.params.cutoffHour ? 'mañana' : 'pasado mañana';
     },
 
     prepare(id) {
