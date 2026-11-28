@@ -24,7 +24,7 @@
     customerId(ctx) {
       const s = VIL.store.state;
       if (ctx.role === 'cliente') return s.session.clientId;
-      if (ctx.role === 'ventas') {
+      if (VIL.services.auth && VIL.services.auth.can('tienda.comprar')) {
         if (!s.cartClient) s.cartClient = VIL.data.customers[0].id;
         return s.cartClient;
       }
@@ -57,9 +57,10 @@
         <a class="pcard-img" href="#/producto/${p.id}" tabindex="-1" aria-hidden="true">${ui.productArt(p)}</a>
         ${top ? `<span class="best-badge">N.º 1 en ${ui.esc(top)}</span>` : ''}
         <div class="pcard-body">
+          ${p.brand ? `<a class="pcard-brand" href="#/tienda?q=${encodeURIComponent(p.brand)}">${ui.esc(p.brand)}</a>` : ''}
           <a class="pcard-title" href="#/producto/${p.id}">${ui.esc(p.name)}</a>
           ${bought ? `<div class="pcard-bought">${bought}</div>` : ''}
-          <div class="pcard-price">${ui.price(p.price)}</div>
+          <div class="pcard-price">${ui.price(p.price)}<span class="unit-price">${ui.unitPrice(p)}</span></div>
           <div class="pcard-ship">Entrega <b>${ui.deliveryText(services.catalog.deliveryDate())}</b></div>
           <div class="pcard-stock">${this.stockLine(p)}</div>
           <div class="pcard-cta">${this.cartControl(p)}</div>
@@ -116,7 +117,7 @@
     return `<section class="tile">
       <h2>${title}</h2>
       <div class="tile-grid">${ps
-        .map((p) => `<a href="#/producto/${p.id}" class="tile-item"><span class="tile-img">${ui.productArt(p)}</span><span>${ui.esc(p.name)}</span></a>`)
+        .map((p) => `<a href="#/producto/${p.id}" class="tile-item"><span class="tile-img">${ui.productArt(p)}</span><span><b class="tile-brand">${ui.esc(p.brand || '')}</b> ${ui.esc(p.name)}</span></a>`)
         .join('')}</div>
       <a class="tile-link" href="${link}">Ver más</a>
     </section>`;
@@ -168,7 +169,7 @@
       if (cat && p.category !== cat) return false;
       if (!nq) return true;
       if (SYNONYMS[nq]) return SYNONYMS[nq].includes(p.id);
-      return services.orders.normalize(`${p.name} ${p.category} ${p.keywords.join(' ')} ${p.barcode}`).includes(nq);
+      return services.orders.normalize(`${p.brand || ''} ${p.name} ${p.category} ${p.keywords.join(' ')} ${p.barcode}`).includes(nq);
     });
     list = list.filter((p) => (!local.avail || p.stock > 0) && PRICE_RANGES[local.price].test(p.price));
     const sold = (p) => services.catalog.soldLastMonth(p.id);

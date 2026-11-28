@@ -81,6 +81,16 @@
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.3 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    printer: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>',
+    sheet: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8M12 11v8"/>',
+    receipt: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    navigation: '<path d="m3 11 19-8-8 19-2-8z"/>',
+    userPlus: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   };
 
   ui.icon = function (name, cls = '') {
@@ -422,8 +432,16 @@
     },
   };
 
-  /** Ilustración SVG del producto. */
+  /** Precio por kg / L / unidad (como en los catálogos de supermercado). */
+  ui.unitPrice = function (p) {
+    if (!p.size) return '';
+    const per = p.price / p.size;
+    return `${ui.money(per)} x ${p.unit === 'und' ? 'unidad' : p.unit}`;
+  };
+
+  /** Foto real del producto (si está registrada) o su ilustración SVG. */
   ui.productArt = function (p, { cls = '' } = {}) {
+    if (p.photo) return `<img class="art art-photo ${cls}" src="${ui.esc(p.photo)}" alt="${ui.esc(`${p.brand || ''} ${p.name}`)}" loading="lazy">`;
     const a = p.art || { shape: 'box', body: '#cccccc', accent: '#b0123b', label: p.name, size: '' };
     const g = `va-${p.id}`;
     return `<svg class="art ${cls}" viewBox="0 0 120 120" role="img" aria-label="${ui.esc(p.name)}">

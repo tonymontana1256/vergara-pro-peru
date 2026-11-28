@@ -4,7 +4,7 @@
   const VIL = (globalThis.VIL = globalThis.VIL || {});
   const views = (VIL.views = VIL.views || {});
   const drafts = {}; // orderId → { receiver, signature, photo }
-  const local = { showNN: false, open: null };
+  const local = { showNN: false, open: null, mapMode: 'google' };
 
   function draft(id) {
     return (drafts[id] = drafts[id] || { receiver: '', signature: null, photo: null });
@@ -70,11 +70,19 @@
       ${markers}</svg>`;
   }
 
-  function stopCard(s, isOpen) {
+  function stopCard(s, isOpen, canDeliver) {
     const { ui, store, services } = VIL;
     const o = store.order(s.orderId);
     const d = draft(s.orderId);
     const check = (ok, label) => ui.badge(ok ? 'ok' : 'neutral', label, ok ? 'checkCircle' : 'clock');
+    if (!canDeliver) {
+      return `<article class="stop-card stop-compact" data-order="${o.id}">
+        <div class="stop-head"><span class="stop-num">${s.seq}</span>
+          <div style="flex:1;min-width:0"><b>${ui.esc(s.customer.name)}</b>
+            <div class="subtle">Pedido #${o.id} · tramo ${ui.km(s.legKm)} · ${ui.money(o.total)}</div></div>
+          ${services.auth.can('pedidos.rastrear') ? `<a class="btn btn-sm" href="#/rastreo/${o.id}">${ui.icon('navigation')}Rastrear</a>` : ui.badge('neutral', 'Solo lectura', 'lock')}
+        </div></article>`;
+    }
     if (!isOpen) {
       return `<article class="stop-card stop-compact" data-order="${o.id}">
         <div class="stop-head"><span class="stop-num">${s.seq}</span>
@@ -88,7 +96,7 @@
         <span class="stop-num">${s.seq}</span>
         <div style="flex:1;min-width:0">
           <div class="list-row"><b>${ui.esc(s.customer.name)}</b>
-            <a class="btn btn-ghost btn-sm" href="${services.routes.mapsLink(s)}" target="_blank" rel="noopener">${ui.icon('external')}Navegar</a></div>
+            <a class="btn btn-ghost btn-sm" href="${services.tracking.gmaps.openDirections(services.tracking.truck(), s)}" target="_blank" rel="noopener">${ui.icon('navigation')}Navegar con Google Maps</a></div>
           <div class="subtle">Pedido #${o.id} · tramo ${ui.km(s.legKm)} · ${ui.money(o.total)}</div>
           <div class="row-sub">${ui.esc(services.orders.summary(o))}</div>
         </div>
@@ -112,16 +120,36 @@
   }
 
   views.delivery = {
-    render() {
+    render(ctx) {
       const { ui, services, store } = VIL;
       const plan = services.routes.plan();
+      const canDeliver = ctx.can('reparto.entregar');
+      const canGps = ctx.can('reparto.gps');
+      const tr = services.tracking;
+      const truck = tr.truck();
+      const gpsOn = tr.isSharing();
+      const next = plan.stops[0];
+      const fullRoute = plan.stops.length ? tr.gmaps.openDirections(plan.depot, plan.depot, plan.stops) : '';
       const delivered = store.state.orders.filter((o) => o.status === 'entregado').sort((a, b) => b.deliveredAt - a.deliveredAt);
       // por defecto se abre la siguiente parada de la ruta
       const openId = plan.stops.some((s) => s.orderId === local.open) ? local.open : plan.stops.length ? plan.stops[0].orderId : null;
       return `
       <div class="page-head">
-        <div><h1>Distribución</h1><p>Ruta del día optimizada con A* y confirmación de entregas con firma y foto.</p></div>
+        <div><h1>Distribución</h1><p>Ruta del día optimizada con A*, navegación con Google Maps y entregas con firma y foto.</p></div>
+        <div class="head-actions">
+          ${
+            canGps
+              ? `<button class="btn-pill ${gpsOn ? 'btn-pill-gold' : 'btn-pill-light'}" data-action="gps">${ui.icon('navigation')}${gpsOn ? 'Compartiendo GPS · detener' : 'Compartir mi ubicación (GPS)'}</button>`
+              : ''
+          }
+          ${fullRoute ? `<a class="btn-pill" href="${fullRoute}" target="_blank" rel="noopener">${ui.icon('map')}Abrir ruta completa en Google Maps</a>` : ''}
+        </div>
       </div>
+      ${
+        store.state.gps && truck.source === 'gps'
+          ? `<div class="alert alert-ok">${ui.icon('navigation')}<span class="grow">GPS en vivo: ${truck.lat.toFixed(5)}, ${truck.lng.toFixed(5)} · precisión ±${truck.accuracy} m · ${ui.ago(truck.at)}. Los clientes lo ven en "Rastrear pedido".</span></div>`
+          : ''
+      }
       <div class="grid grid-2">
         <section class="card sticky-aside" aria-labelledby="route-h">
           <div class="card-head"><h2 id="route-h">${ui.icon('route')}Ruta optimizada (${ui.esc(plan.method)})</h2>
@@ -134,7 +162,16 @@
                   <div class="metric"><span>Ahorro vs. vecino más cercano</span><strong>${ui.pct(plan.saving, 1)}</strong></div>
                   <div class="metric"><span>Costo estimado</span><strong>${ui.money(plan.cost)}</strong></div>
                 </div>
-                ${mapSVG(plan)}
+                <div class="segmented" role="tablist" aria-label="Tipo de mapa" style="margin-bottom:10px">
+                  <button role="tab" data-action="map-mode" data-mode="google" aria-pressed="${local.mapMode === 'google'}">${ui.icon('pin')}Google Maps</button>
+                  <button role="tab" data-action="map-mode" data-mode="ruta" aria-pressed="${local.mapMode === 'ruta'}">${ui.icon('route')}Ruta completa (A*)</button>
+                </div>
+                ${
+                  local.mapMode === 'google' && next
+                    ? `<div class="gmap"><iframe title="Google Maps: camino a la siguiente parada" src="${tr.gmaps.embedDirections(truck, next)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+                       <p class="subtle" style="margin-top:6px">${ui.icon('navigation')} Camino desde ${ui.esc(truck.source === 'gps' ? 'su ubicación GPS' : truck.label.toLowerCase())} hasta la parada 1: <b>${ui.esc(next.customer.name)}</b>.</p>`
+                    : mapSVG(plan)
+                }
                 <p class="subtle" style="margin-top:8px">Sale y vuelve al almacén. Vecino más cercano: ${ui.km(plan.nnDistance)} (${
                   local.showNN ? 'línea punteada' : 'actívelo para verlo en el mapa'
                 }). A* exploró ${ui.num(plan.expanded)} estados en ${plan.ms.toFixed(1)} ms.</p>`
@@ -145,7 +182,7 @@
           <div class="card">
             <div class="card-head"><h2>${ui.icon('pin')}Paradas</h2><span class="subtle">${plan.stops.length} pendiente(s)</span></div>
             <div class="stack" style="gap:10px">${
-              plan.stops.map((s) => stopCard(s, s.orderId === openId)).join('') || '<p class="empty">Sin paradas pendientes.</p>'
+              plan.stops.map((s) => stopCard(s, s.orderId === openId, canDeliver)).join('') || '<p class="empty">Sin paradas pendientes.</p>'
             }</div>
           </div>
           <div class="card">
@@ -216,6 +253,34 @@
       root.addEventListener('click', (e) => {
         const el = e.target.closest('[data-action]');
         if (!el) return;
+        if (el.dataset.action === 'map-mode') {
+          local.mapMode = el.dataset.mode;
+          ctx.app.render();
+        }
+        if (el.dataset.action === 'gps') {
+          const tr = services.tracking;
+          if (tr.isSharing()) {
+            tr.stopGps();
+            ui.toast('Dejó de compartir su ubicación.', 'info');
+            return ctx.app.render();
+          }
+          let first = true;
+          tr.startGps(
+            () => {
+              if (first) {
+                first = false;
+                ui.toast('Ubicación GPS compartida. Los clientes verán al repartidor en el mapa.', 'ok');
+                ctx.app.render();
+              }
+            },
+            (msg) => {
+              ui.toast(msg, 'danger');
+              ctx.app.render();
+            }
+          );
+          ui.toast('Solicitando permiso de ubicación…', 'info');
+          return;
+        }
         if (el.dataset.action === 'toggle-nn') {
           local.showNN = !local.showNN;
           ctx.app.render();

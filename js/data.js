@@ -12,11 +12,16 @@
     return base12 + ((10 - (sum % 10)) % 10);
   }
 
+  // Los números de RUC son de demostración (no corresponden a contribuyentes reales).
   const company = {
     name: 'Distribuidora Vergara S.A.C.',
     product: 'Vergara Intelligent Logistics',
     city: 'Puente Piedra, Lima',
+    ruc: '20000000001',
+    address: 'Almacén central · Puente Piedra, Lima',
+    series: 'F001',
   };
+  const customerRuc = (c) => `10${String(Number(c.id.slice(1))).padStart(9, '0')}`;
 
   const warehouse = { id: 'ALM', name: 'Almacén Vergara', district: 'Puente Piedra', lat: -11.8636, lng: -77.0742 };
 
@@ -29,35 +34,84 @@
     cutoffHour: 14, // pedidos confirmados antes de esta hora salen al día siguiente
   };
 
-  // Cada rol ve solo sus pantallas. La tienda (con producto y carrito) es pública para explorar;
-  // para confirmar un pedido hay que ingresar como Cliente o Ventas.
-  const roles = {
+  /* Perfiles de acceso: cada cuenta hereda los permisos de su perfil.
+   * Gerencia puede crear cuentas de personal y ajustar sus permisos (no de clientes). */
+  const VENDEDOR = ['tienda.ver', 'tienda.comprar', 'pedidos.clientes', 'pedidos.todos', 'pedidos.rastrear', 'factura.ver', 'ventas.ver'];
+  const profiles = {
     cliente: {
-      label: 'Cliente',
-      desc: 'Compra en la tienda y sigue sus pedidos',
-      screens: ['tienda', 'pedidos', 'asistente'],
+      label: 'Cliente (bodega)',
+      role: 'cliente',
+      home: 'tienda',
+      staff: false,
+      desc: 'Compra en la tienda, rastrea sus pedidos y ve sus facturas',
+      perms: ['tienda.ver', 'tienda.comprar', 'pedidos.propios', 'pedidos.rastrear', 'factura.ver', 'asistente.usar'],
     },
-    ventas: {
-      label: 'Ventas',
-      desc: 'Registra pedidos por cuenta del cliente y revisa ventas',
-      screens: ['tienda', 'pedidos', 'ventas'],
+    vendedor: { label: 'Vendedor', role: 'ventas', home: 'tienda', staff: true, desc: 'Registra pedidos por cuenta de los clientes', perms: VENDEDOR },
+    jefe_ventas: {
+      label: 'Jefe de ventas',
+      role: 'ventas',
+      home: 'ventas',
+      staff: true,
+      desc: 'Supervisa ventas, descarga el Excel y ve márgenes',
+      perms: [...VENDEDOR, 'ventas.exportar', 'costos.ver', 'dashboard.ver'],
     },
-    almacen: {
-      label: 'Almacén',
-      desc: 'Controla inventario y prepara pedidos',
-      screens: ['almacen'],
+    almacenero: {
+      label: 'Almacenero',
+      role: 'almacen',
+      home: 'almacen',
+      staff: true,
+      desc: 'Controla inventario, prepara pedidos y repone stock',
+      perms: ['almacen.ver', 'almacen.mover', 'almacen.picking', 'almacen.reponer'],
     },
     repartidor: {
       label: 'Repartidor',
-      desc: 'Sigue la ruta y confirma entregas',
-      screens: ['distribucion'],
+      role: 'repartidor',
+      home: 'distribucion',
+      staff: true,
+      desc: 'Sigue la ruta, comparte su GPS y confirma entregas',
+      perms: ['reparto.ver', 'reparto.entregar', 'reparto.gps'],
     },
-    gerencia: {
+    gerente: {
       label: 'Gerencia',
-      desc: 'Ve todos los módulos y los indicadores',
-      screens: ['dashboard', 'ia', 'ventas', 'almacen', 'distribucion'],
+      role: 'gerencia',
+      home: 'dashboard',
+      staff: true,
+      desc: 'Ve todo, gestiona cuentas del personal y asigna permisos',
+      perms: ['tienda.ver', 'dashboard.ver', 'ia.ver', 'ventas.ver', 'ventas.exportar', 'costos.ver', 'almacen.ver', 'reparto.ver', 'pedidos.todos', 'pedidos.rastrear', 'factura.ver', 'usuarios.gestionar'],
     },
   };
+
+  /* Cuentas registradas. Solo se guarda la sal y el hash (SHA-256, 1000 iteraciones), nunca la contraseña. */
+  const accounts = [
+    ['gerencia@vergara.pe', 'Ana Torres', 'gerente', 'af1d52331af819e7', '00914dfc36980c3d37c18e5e0bd324922e624f63976ca34287539c67c1073fd5'],
+    ['jefe.ventas@vergara.pe', 'Luis Ramos', 'jefe_ventas', 'da039330a282bd2d', '91327ec5d4cdee4a03c9ce7f758ff1d57d806a168fbe31b27d90881d05641561'],
+    ['ventas@vergara.pe', 'Carla Medina', 'vendedor', '1ea834a7dfe3bd76', '3f73169f9b9eb92a5df3ef2daf28457af77bcc89552fd9e8757004dc1f75e47c'],
+    ['ventas2@vergara.pe', 'Jorge Salas', 'vendedor', '6639035276fc05eb', '32fc694070b783e719b11ad6b58bcc846f3ce74b60b078a411947cf915418044'],
+    ['almacen@vergara.pe', 'Pedro Huamán', 'almacenero', 'f428f99e3da70507', 'ea40a0e607403f6e9e879bcd7365d27168d999e886555868fd27e9ad5c33a40c'],
+    ['reparto@vergara.pe', 'Miguel Rojas', 'repartidor', 'd66e16136d08e3ce', 'bb0030079123a2688e73f176fd95c825536dbd9491de1b5d61be9fa75a546d63'],
+  ].map(([user, name, profile, salt, hash]) => ({ user, name, profile, salt, hash, active: true }));
+  // Ejemplo de cuenta con permisos personalizados por Gerencia: vendedor sin facturas ni rastreo
+  accounts.find((a) => a.user === 'ventas2@vergara.pe').perms = VENDEDOR.filter((p) => !['factura.ver', 'pedidos.rastrear'].includes(p));
+  [
+    ['losolivos@bodega.pe', 'C01', 'a2908a62dbae16be', 'ca85bf00bf18214e95b31eb1aac1cb5aaae44e8083ce786172ca730ccf6f4fca'],
+    ['aurora@bodega.pe', 'C02', 'dfbbaa69132ea0e8', 'e114f23ad02179bdd9823f8943c81817c76f7f308d40e9241316b77d7e050569'],
+    ['sanjose@bodega.pe', 'C03', 'cabf7407cca13f71', '85f806085373862671a8249f78c9d97b4fbd89b7d95d1becf9e3507b0c072b5c'],
+    ['donarosa@bodega.pe', 'C04', '35960d2eac8459aa', '5cacc420541a6b1f608faaab2c59ba3dbdeaa30c7dcbc688819870312d2411ce'],
+    ['elprogreso@bodega.pe', 'C05', '0f3d22dfeacb2eb0', 'e796bb97d52dc374fda136ee71c896d5a0013efa2e2a224d9189b81e58aff5df'],
+    ['santarosa@bodega.pe', 'C06', '6d97a41c59f946ba', 'ebbdb0657dd5e824724ce256e8426a544b379c38acd37dee74062b6b3dfc03c8'],
+    ['zapallal@bodega.pe', 'C07', '77122b6eed8e37da', '129b763e6f40bdb7c89a658c295654dc22f9b852d09ee6d6060c1e92be328103'],
+    ['donlucho@bodega.pe', 'C08', '052529b40bd1cfe4', '094d44f03da39a7d0884d01c49da6bdcd60167e6b1193d585752b3e2343e9359'],
+    ['laensenada@bodega.pe', 'C09', '71632b18e52841c5', '9218b34d7383b55bdd8a5235517d3eb58ad4108ff1ad03a15148b63ccf3e56ba'],
+    ['shangrila@bodega.pe', 'C10', 'fa6b738bd8b64e2d', '9153e517f9e42aa7d1255c23099a3f248cafb2a3d2c3d1ea2b0bd9e13a6ec4e2'],
+    ['eltrebol@bodega.pe', 'C11', 'c38af542067a0ff8', '120a8769a83ab66b652ef78374b426da25041d2055f4df6872a4b6d6a9e5872d'],
+    ['mibarrio@bodega.pe', 'C12', '789e1a9095a92570', '6b7e1684a3a3cd8536b8d27080fa9cf97dca7d4c6a104d5da1f56d999b4bf83a'],
+    ['laslomas@bodega.pe', 'C13', 'ba841425196c2489', 'e690511467cf63d8598162a5067e3eeab5561814c4aa5bdbd1f4995fd8a98f37'],
+    ['santaisabel@bodega.pe', 'C14', 'ad27449bcc32388f', '9b9c99d3d313cb129378ff1d1484a8c352d48223c0ee02a732bc4138d951bf53'],
+    ['laeconomica@bodega.pe', 'C15', '2020bedaafb209be', '7c1b4236932dbaa2c68efb52e349b1b79f32edd84f6718411d2a8dfec823005a'],
+    ['donajuana@bodega.pe', 'C16', '8e9feb2a7dd72b1a', '85f0c48349dfcce05667cc4c3554aaba38f77443131a64eb98a76cceb3874466'],
+    ['elparaiso@bodega.pe', 'C17', 'ecbe03bb0c052420', '18565146957848171adfb6221ff2af0d732ece8d05b3f44b991960fe3735092b'],
+    ['primavera@bodega.pe', 'C18', '1a31c6cfbdef4353', '6cce59b059f9881523aae8a8e246f2f07a512343ed0655303cf841177a8e476e'],
+  ].forEach(([user, customerId, salt, hash]) => accounts.push({ user, name: null, profile: 'cliente', customerId, salt, hash, active: true }));
 
   const categories = ['Abarrotes', 'Lácteos', 'Bebidas', 'Limpieza', 'Cuidado personal'];
 
@@ -105,7 +159,7 @@
     P08: { shape: 'bag', body: '#9c7a46', accent: '#2f5d2f', label: 'LENTEJAS', size: '1 kg' },
     P09: { shape: 'bag', body: '#eef3fa', accent: '#1565c0', label: 'SAL', size: '1 kg' },
     P10: { shape: 'box', body: '#e9b949', accent: '#b71c1c', label: 'SODA', size: 'x6' },
-    P11: { shape: 'bottle', body: '#3a1a10', accent: '#c62828', label: 'GASEOSA', size: '3 L', tall: true },
+    P11: { shape: 'bottle', body: '#f2c300', accent: '#1d4fa3', label: 'GASEOSA', size: '3 L', tall: true },
     P12: { shape: 'bottle', body: '#cfe7fb', accent: '#1565c0', label: 'AGUA', size: '2.5 L', tall: true },
     P13: { shape: 'pouch', body: '#1f6fd1', accent: '#ffd54f', label: 'DETERGENTE', size: '900 g' },
     P14: { shape: 'bars', body: '#f6bfd3', accent: '#ad1457', label: 'JABÓN', size: 'x3' },
@@ -113,6 +167,33 @@
     P16: { shape: 'jar', body: '#4e342e', accent: '#b0123b', label: 'CAFÉ', size: '180 g' },
   };
   products.forEach((p) => (p.art = art[p.id]));
+
+  // Marca, nombre comercial y contenido (para el precio por kg / L / unidad, como en los catálogos de supermercado)
+  const catalog = {
+    P01: ['Costeño', 'Arroz Extra 5 kg', 5, 'kg', ['costeno']],
+    P02: ['Primor', 'Aceite Vegetal 1 L', 1, 'L', ['primor']],
+    P03: ['Cartavio', 'Azúcar Rubia 1 kg', 1, 'kg', ['cartavio', 'rubia']],
+    P04: ['Don Vittorio', 'Fideos Spaghetti 500 g', 0.5, 'kg', ['vittorio']],
+    P05: ['Gloria', 'Leche Evaporada Entera 400 g', 0.4, 'kg', ['gloria', 'evaporada']],
+    P06: ['Florida', 'Filete de Atún en Aceite 170 g', 0.17, 'kg', ['florida']],
+    P07: ['Quaker', 'Avena Tradicional 900 g', 0.9, 'kg', ['quaker']],
+    P08: ['Costeño', 'Lentejas 1 kg', 1, 'kg', ['costeno']],
+    P09: ['Emsal', 'Sal de Mesa Yodada 1 kg', 1, 'kg', ['emsal']],
+    P10: ['Field', 'Galletas Soda Paquete x6', 6, 'und', ['field', 'soda']],
+    P11: ['Inca Kola', 'Gaseosa 3 L', 3, 'L', ['inca', 'kola', 'incakola']],
+    P12: ['San Luis', 'Agua Mineral sin Gas 2.5 L', 2.5, 'L', ['mineral']],
+    P13: ['Bolívar', 'Detergente en Polvo 900 g', 0.9, 'kg', ['bolivar']],
+    P14: ['Camay', 'Jabón de Tocador Pack x3', 3, 'und', ['camay']],
+    P15: ['Elite', 'Papel Higiénico Doble Hoja x4', 4, 'rollo', ['elite']],
+    P16: ['Altomayo', 'Café Instantáneo 180 g', 0.18, 'kg', ['altomayo']],
+  };
+  // Fotos reales de productos: coloque el archivo en img/productos/ y regístrelo aquí, p. ej. P01: 'img/productos/P01.jpg'
+  const photos = {};
+  products.forEach((p) => {
+    const [brand, name, size, unit, kw] = catalog[p.id];
+    Object.assign(p, { brand, name, size, unit, photo: photos[p.id] || null });
+    p.keywords = p.keywords.concat(kw);
+  });
 
   // Descripción por categoría ("Acerca de este producto")
   const about = {
@@ -301,12 +382,15 @@
 
   VIL.data = {
     company,
+    customerRuc,
     warehouse,
     params,
-    roles,
+    profiles,
+    accounts,
     categories,
     about,
     products,
+    photos,
     customers,
     archetypes,
     seedOrders,

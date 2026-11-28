@@ -4,6 +4,8 @@
   const VIL = (globalThis.VIL = globalThis.VIL || {});
   const services = (VIL.services = VIL.services || {});
 
+  const guard = (perm) => VIL.services.auth && VIL.services.auth.require(perm);
+
   const orders = {
     /** Regla de negocio: no se confirma un pedido que supere el stock disponible. */
     validate(items) {
@@ -40,7 +42,12 @@
     create(customerId, items, createdBy) {
       const store = VIL.store;
       const inv = VIL.services.inventory;
+      guard('tienda.comprar');
       if (!store.customer(customerId)) throw new Error('Seleccione un cliente.');
+      const auth = VIL.services.auth;
+      if (auth && auth.enforce && store.state.session.role === 'cliente' && customerId !== store.state.session.clientId) {
+        throw new Error('Un cliente solo puede registrar pedidos para su propia bodega.');
+      }
       // se agrupan líneas repetidas del mismo producto antes de validar el stock
       const merged = {};
       items.filter((it) => it.qty > 0).forEach((it) => (merged[it.productId] = (merged[it.productId] || 0) + Math.trunc(it.qty)));
@@ -86,6 +93,7 @@
     },
 
     prepare(id) {
+      guard('almacen.picking');
       const o = VIL.store.order(id);
       if (!o) throw new Error('Pedido no encontrado.');
       if (o.status !== 'pendiente') throw new Error(`El pedido #${id} ya está ${VIL.ui.orderStatus[o.status].label.toLowerCase()}.`);
@@ -98,6 +106,7 @@
 
     /** Regla: una entrega solo se confirma con firma digital y foto. */
     deliver(id, { receiver, signature, photo }) {
+      guard('reparto.entregar');
       const o = VIL.store.order(id);
       if (!o) throw new Error('Pedido no encontrado.');
       if (o.status !== 'listo') throw new Error(`El pedido #${id} no está listo para entregar.`);

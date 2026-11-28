@@ -27,12 +27,13 @@
         <div class="pdp">
           <div class="pdp-img">${ui.productArt(p, { cls: 'art-lg' })}</div>
           <div class="pdp-info">
-            <h1>${ui.esc(p.name)}</h1>
-            <p class="subtle">Categoría: <a href="#/tienda?cat=${encodeURIComponent(p.category)}">${ui.esc(p.category)}</a> · Código ${p.barcode}</p>
+            ${p.brand ? `<a class="pdp-brand" href="#/tienda?q=${encodeURIComponent(p.brand)}">Visita la tienda de ${ui.esc(p.brand)}</a>` : ''}
+            <h1>${ui.esc(p.brand ? `${p.name} ${p.brand}` : p.name)}</h1>
+            <p class="subtle">Marca: <b>${ui.esc(p.brand || '—')}</b> · Categoría: <a href="#/tienda?cat=${encodeURIComponent(p.category)}">${ui.esc(p.category)}</a> · Código ${p.barcode}</p>
             ${top ? `<span class="best-badge best-badge-inline">N.º 1 más vendido en ${ui.esc(top)}</span>` : ''}
             ${ui.boughtLabel(sold) ? `<p class="pcard-bought" style="margin-top:6px">${ui.boughtLabel(sold)}</p>` : ''}
             <hr>
-            <div class="pdp-price">${ui.price(p.price, { size: 'price-lg' })}<span class="subtle">por unidad · ${ui.esc(p.art ? p.art.size : '')}</span></div>
+            <div class="pdp-price">${ui.price(p.price, { size: 'price-lg' })}<span class="subtle">${ui.esc(ui.unitPrice(p))}</span></div>
             <p class="subtle">Precio de distribuidor. Sin pedido mínimo.</p>
             <hr>
             <h2 class="pdp-h">Acerca de este producto</h2>

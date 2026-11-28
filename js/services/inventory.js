@@ -4,6 +4,8 @@
   const VIL = (globalThis.VIL = globalThis.VIL || {});
   const services = (VIL.services = VIL.services || {});
 
+  const guard = (perm) => VIL.services.auth && VIL.services.auth.require(perm);
+
   const inventory = {
     /** Estado para el almacén: OK / Atención / Reordenar / Agotado. */
     status(p) {
@@ -61,6 +63,7 @@
 
     /** Movimiento a partir de un código de barras (lector USB o escritura manual). */
     scan(code, qty) {
+      guard('almacen.mover');
       const p = this.findByBarcode(code);
       if (!p) throw new Error('Código de barras no registrado.');
       const reason = qty > 0 ? 'Entrada por escaneo' : 'Salida por escaneo';
@@ -71,6 +74,7 @@
 
     /** Genera la reposición (EOQ) de todos los productos en o bajo el punto de reorden. */
     replenish(productIds) {
+      guard('almacen.reponer');
       const ids = productIds || this.alerts().map((p) => p.id);
       if (!ids.length) return [];
       const po = 'OC-' + String(VIL.store.nextId('po')).padStart(4, '0');

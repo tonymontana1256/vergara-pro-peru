@@ -70,7 +70,7 @@
       } % del costo unitario al año. La línea vertical en cada barra marca el punto de reorden.</p>`;
   }
 
-  function pickingTab() {
+  function pickingTab(can) {
     const { ui, services } = VIL;
     const pending = services.orders.list({ status: 'pendiente' }).reverse();
     if (!pending.length) return '<p class="empty">No hay pedidos por preparar. ¡Todo al día!</p>';
@@ -80,7 +80,7 @@
         return `<li><div class="list-row">
             <div><b>#${o.id} · ${ui.esc(c.name)}</b> <span class="subtle">${ui.ago(o.createdAt)}</span><div class="row-sub">${ui.esc(services.orders.summary(o))}</div></div>
             <div style="display:flex;gap:8px;align-items:center">${ui.riskBadge(o.risk)}
-              <button class="btn btn-primary btn-sm" data-action="prepare" data-id="${o.id}">${ui.icon('check')}Marcar como preparado</button></div>
+              ${can('almacen.picking') ? `<button class="btn btn-primary btn-sm" data-action="prepare" data-id="${o.id}">${ui.icon('check')}Marcar como preparado</button>` : ui.badge('neutral', 'Solo lectura', 'lock')}</div>
           </div></li>`;
       })
       .join('')}</ul>`;
@@ -104,8 +104,11 @@
   }
 
   views.warehouse = {
-    render() {
+    render(ctx) {
       const { ui, store, services } = VIL;
+      const can = ctx.can;
+      const readOnly = !can('almacen.mover') && !can('almacen.picking') && !can('almacen.reponer');
+      const value = can('costos.ver') ? store.products().reduce((s, p) => s + p.stock * p.cost, 0) : null;
       const alerts = services.inventory.alerts();
       const pending = services.orders.list({ status: 'pendiente' }).length;
       const tabs = [
@@ -120,21 +123,22 @@
             }</button>`
         )
         .join('');
-      const body = local.tab === 'picking' ? pickingTab() : local.tab === 'historial' ? historyTab() : inventoryTab();
+      const body = local.tab === 'picking' ? pickingTab(can) : local.tab === 'historial' ? historyTab() : inventoryTab();
 
       return `
       <div class="page-head">
         <div><h1>Almacén</h1><p>Stock en tiempo real, reposición inteligente y preparación de pedidos.</p></div>
+        <div class="head-actions">${value != null ? `<span class="value-chip">${ui.icon('tag')}Inventario valorizado: <b>${ui.money(value)}</b></span>` : ''}${readOnly ? ui.badge('neutral', 'Vista de solo lectura', 'lock') : ''}</div>
       </div>
       ${
         alerts.length
           ? `<div class="alert alert-danger" role="alert">${ui.icon('alert')}
               <span class="grow">${alerts.length} producto${alerts.length > 1 ? 's' : ''} en o bajo el punto de reorden
               <span class="muted">· ${alerts.map((p) => ui.esc(p.name)).join(', ')}</span></span>
-              <button class="btn btn-primary" data-action="replenish">${ui.icon('refresh')}Generar reposición (EOQ)</button></div>`
+              ${can('almacen.reponer') ? `<button class="btn btn-primary" data-action="replenish">${ui.icon('refresh')}Generar reposición (EOQ)</button>` : ''}</div>`
           : `<div class="alert alert-ok">${ui.icon('checkCircle')}<span class="grow">Todo el stock está sobre el punto de reorden.</span></div>`
       }
-      <section class="card" aria-labelledby="scan-h" style="margin-bottom:16px">
+      ${can('almacen.mover') ? `<section class="card" aria-labelledby="scan-h" style="margin-bottom:16px">
         <div class="card-head"><h2 id="scan-h">${ui.icon('barcode')}Registrar movimiento por código de barras</h2>
           <span class="subtle">Funciona con lectores USB: escanee y presione Enter.</span></div>
         <form class="form-row" data-action="scan" autocomplete="off">
@@ -154,7 +158,7 @@
           <button class="btn btn-primary" type="submit">${ui.icon('check')}Registrar</button>
           <button class="btn" type="button" data-action="simulate" title="Simula la lectura de un código">${ui.icon('barcode')}Simular escaneo</button>
         </form>
-      </section>
+      </section>` : ''}
       <section class="card">
         <div class="tabs-inline" role="tablist" aria-label="Secciones del almacén">${tabs}</div>
         <div id="panel-wh" role="tabpanel" aria-labelledby="tab-${local.tab}">${body}</div>

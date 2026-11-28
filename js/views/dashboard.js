@@ -10,7 +10,7 @@
   }
 
   views.dashboard = {
-    render() {
+    render(ctx) {
       const { ui, store, services } = VIL;
       const k = services.orders.kpis();
       const sales = services.orders.salesByProduct().filter((r) => r.units > 0).slice(0, 8);
@@ -104,7 +104,8 @@
             <li class="list-row"><span>Entregados</span>${ui.badge('ok', String(store.state.orders.filter((o) => o.status === 'entregado').length))}</li>
             <li class="list-row"><span>Movimientos de stock hoy</span><b>${store.state.movements.filter((m) => Date.now() - m.at < 86400000).length}</b></li>
           </ul>
-          <button class="btn btn-ghost btn-sm" style="margin-top:12px" data-action="reset">${ui.icon('refresh')}Reiniciar datos de demostración</button>
+          ${ctx.can('usuarios.gestionar') ? `<a class="btn btn-sm" style="margin-top:12px" href="#/usuarios">${ui.icon('users')}Usuarios y permisos</a>
+          <button class="btn btn-ghost btn-sm" style="margin-top:12px" data-action="reset">${ui.icon('refresh')}Reiniciar datos de demostración</button>` : ''}
         </section>
       </div>`;
     },

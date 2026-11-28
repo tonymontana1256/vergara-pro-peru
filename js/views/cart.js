@@ -46,7 +46,7 @@
           <button class="btn-pill btn-pill-lg btn-pill-gold" data-checkout="start">${ctx.role ? 'Proceder al pedido' : 'Identifícate para pedir'}</button>
         </aside>`;
       } else {
-        const blocked = !['cliente', 'ventas'].includes(ctx.role);
+        const blocked = !VIL.services.auth.can('tienda.comprar');
         box = `<aside class="buybox checkout-box review">
           <h2>Revisa tu pedido</h2>
           <dl class="review-list">
@@ -57,7 +57,7 @@
           <p class="order-total">Total del pedido: <b>${ui.money(total)}</b></p>
           ${
             blocked
-              ? `<p class="subtle">Solo los roles Cliente y Ventas pueden confirmar pedidos.</p>`
+              ? `<p class="subtle">Su cuenta no tiene permiso para registrar pedidos.</p>`
               : `<button class="btn-pill btn-pill-lg" data-checkout="confirm">${ui.icon('check')}Confirmar pedido</button>`
           }
           <button class="linkish" data-checkout="back">Seguir editando el carrito</button>

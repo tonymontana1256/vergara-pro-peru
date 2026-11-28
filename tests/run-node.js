@@ -28,11 +28,15 @@ const files = [
   'js/services/chatbot.js',
   'js/services/export.js',
   'js/services/cart.js',
+  'js/services/security.js',
+  'js/services/xlsx.js',
+  'js/services/reports.js',
+  'js/services/tracking.js',
   'tests/specs.js',
   'tests/runner.js',
 ];
 
-const context = vm.createContext({ console, performance });
+const context = vm.createContext({ console, performance, URLSearchParams });
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, { filename: f });
 
 const results = context.VIL.runTests();

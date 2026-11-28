@@ -44,7 +44,9 @@
                 .join('')}</ul>
             </div>
             <div class="order-actions">
-              <button class="btn-pill" data-order="again" data-id="${o.id}">${ui.icon('refresh')}Volver a comprar</button>
+              ${o.status !== 'entregado' && ctx.can('pedidos.rastrear') ? `<a class="btn-pill btn-pill-gold" href="#/rastreo/${o.id}">${ui.icon('navigation')}Rastrear pedido</a>` : ''}
+              ${ctx.can('factura.ver') ? `<a class="btn-pill btn-pill-light" href="#/factura/${o.id}">${ui.icon('receipt')}Ver factura</a>` : ''}
+              ${ctx.can('tienda.comprar') ? `<button class="btn-pill btn-pill-light" data-order="again" data-id="${o.id}">${ui.icon('refresh')}Volver a comprar</button>` : ''}
               ${o.delivery && o.delivery.photo ? `<img class="order-photo" src="${o.delivery.photo}" alt="Foto de entrega del pedido #${o.id}">` : ''}
             </div>
           </div>

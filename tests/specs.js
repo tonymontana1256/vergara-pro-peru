@@ -318,7 +318,8 @@
     equal(S().chatbot.detect('precio del ACEITE').intent, 'precio');
     equal(S().chatbot.detect('horario de entrega').intent, 'horario');
     equal(S().chatbot.detect('¿tienen azúcar?').products[0].id, 'P03', 'Sin tildes');
-    assert(S().chatbot.reply('¿Hay arroz?', 'C01').includes('Arroz 5 kg'), 'Respuesta con el producto');
+    assert(S().chatbot.reply('¿Hay arroz?', 'C01').includes('Arroz Extra 5 kg'), 'Respuesta con el producto');
+    equal(S().chatbot.detect('¿tienen inca kola?').products[0].id, 'P11', 'Reconoce la marca');
   });
 
   test('Exportación', 'CSV compatible con Excel (BOM y comillas)', () => {
@@ -351,6 +352,175 @@
     equal(usual.length, 3, 'Tres productos habituales');
     const tops = S().catalog.topByCategory();
     equal(Object.keys(tops).length, VIL.data.categories.length, 'Un n.º 1 por categoría');
+  });
+
+  /* ---------- Seguridad ---------- */
+  const A = () => S().auth;
+  const logout = () => Object.assign(VIL.store.state.session, { user: null, role: null, clientId: null });
+
+  test('Seguridad', 'SHA-256 coincide con los vectores oficiales', () => {
+    equal(A().sha256(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Cadena vacía');
+    equal(A().sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', '"abc"');
+    equal(A().sha256('Contraseña ñ'), A().sha256('Contraseña ñ'), 'Determinista con UTF-8');
+  });
+
+  test('Seguridad', 'Las cuentas solo guardan sal y hash, nunca la contraseña', () => {
+    VIL.data.accounts.forEach((a) => {
+      assert(/^[0-9a-f]{16}$/.test(a.salt) && /^[0-9a-f]{64}$/.test(a.hash), a.user);
+      assert(!('password' in a), 'Sin contraseña en texto plano');
+    });
+    const g = A().account('gerencia@vergara.pe');
+    equal(A().hashPassword('Gerencia#2026', g.salt), g.hash, 'El hash de la cuenta de gerencia es correcto');
+  });
+
+  test('Seguridad', 'Inicio de sesión: correcto, incorrecto (mensaje genérico) y sin distinguir mayúsculas en el correo', () => {
+    const bad = A().login('ventas@vergara.pe', 'otra');
+    assert(!bad.ok && bad.error === 'Usuario o contraseña incorrectos.', 'Contraseña incorrecta');
+    const ghost = A().login('noexiste@vergara.pe', 'x');
+    equal(ghost.error, bad.error, 'Mismo mensaje si el usuario no existe');
+    const ok = A().login('  VENTAS@vergara.pe ', 'Ventas#2026');
+    assert(ok.ok, 'Ingreso correcto');
+    equal(VIL.store.state.session.role, 'ventas', 'Rol de la sesión');
+    logout();
+  });
+
+  test('Seguridad', 'Bloqueo tras 5 intentos fallidos y desbloqueo a los 2 minutos', () => {
+    const t0 = Date.now();
+    let r;
+    for (let i = 0; i < 5; i++) r = A().login('almacen@vergara.pe', 'mal', t0 + i);
+    assert(r.locked, 'Quinto intento bloquea');
+    assert(!A().login('almacen@vergara.pe', 'Almacen#2026', t0 + 1000).ok, 'Bloqueada aunque la clave sea correcta');
+    assert(A().login('almacen@vergara.pe', 'Almacen#2026', t0 + A().LOCK_MS + 10).ok, 'Se desbloquea al pasar el tiempo');
+    logout();
+  });
+
+  test('Seguridad', 'La sesión expira tras 15 minutos sin actividad', () => {
+    const t0 = Date.now();
+    A().login('reparto@vergara.pe', 'Reparto#2026', t0);
+    assert(!A().isExpired(t0 + 60000), 'Activa al minuto');
+    assert(A().isExpired(t0 + A().IDLE_MS + 1000), 'Expirada después de 15 min');
+    logout();
+  });
+
+  test('Permisos', 'Cada cuenta ve solo lo que le corresponde', () => {
+    const check = (user, pass, yes, no) => {
+      A().login(user, pass);
+      yes.forEach((p) => assert(A().can(p), `${user} debe tener ${p}`));
+      no.forEach((p) => assert(!A().can(p), `${user} no debe tener ${p}`));
+      logout();
+    };
+    check('losolivos@bodega.pe', 'Bodega#2026', ['tienda.comprar', 'pedidos.propios', 'asistente.usar'], ['ventas.ver', 'almacen.ver', 'usuarios.gestionar']);
+    check('ventas@vergara.pe', 'Ventas#2026', ['ventas.ver', 'factura.ver'], ['ventas.exportar', 'costos.ver']);
+    check('jefe.ventas@vergara.pe', 'JefeVentas#2026', ['ventas.exportar', 'costos.ver'], ['usuarios.gestionar', 'almacen.mover']);
+    check('ventas2@vergara.pe', 'Ventas#2026', ['ventas.ver'], ['factura.ver', 'pedidos.rastrear']);
+    check('gerencia@vergara.pe', 'Gerencia#2026', ['usuarios.gestionar', 'dashboard.ver', 'almacen.ver'], ['almacen.mover', 'reparto.entregar']);
+  });
+
+  test('Permisos', 'Un cliente solo abre sus propios pedidos y facturas', () => {
+    A().login('losolivos@bodega.pe', 'Bodega#2026');
+    const mine = VIL.store.state.orders.find((o) => o.customerId === 'C01');
+    const other = VIL.store.state.orders.find((o) => o.customerId !== 'C01');
+    assert(A().canSeeOrder(mine, 'factura.ver'), 'Su factura');
+    assert(!A().canSeeOrder(other, 'factura.ver'), 'No la de otra bodega');
+    logout();
+  });
+
+  test('Gerencia', 'Crea cuentas de personal con contraseña temporal, pero no de clientes', () => {
+    A().enforce = true;
+    try {
+      A().login('gerencia@vergara.pe', 'Gerencia#2026');
+      const res = A().createAccount({ name: 'Rosa Paredes', user: 'rosa.paredes@vergara.pe', profile: 'repartidor' });
+      assert(res.account.mustChange && res.temporaryPassword.length >= 8, 'Cuenta con contraseña temporal');
+      let msg = '';
+      try {
+        A().createAccount({ name: 'Bodega X', user: 'x@bodega.pe', profile: 'cliente' });
+      } catch (e) {
+        msg = e.message;
+      }
+      assert(/no de clientes/.test(msg), 'No puede crear clientes');
+      logout();
+      const r = A().login('rosa.paredes@vergara.pe', res.temporaryPassword);
+      assert(r.ok && r.mustChange, 'Primer ingreso exige cambiar la contraseña');
+      A().changePassword(res.temporaryPassword, 'Repartos2026');
+      assert(!A().current().mustChange, 'Contraseña propia guardada');
+      logout();
+    } finally {
+      A().enforce = false;
+      logout();
+    }
+  });
+
+  test('Gerencia', 'Asigna y quita permisos; los servicios los respetan', () => {
+    A().enforce = true;
+    try {
+      A().login('gerencia@vergara.pe', 'Gerencia#2026');
+      const base = [...A().permsOf(A().account('ventas@vergara.pe'))];
+      A().setPerms('ventas@vergara.pe', base.concat('ventas.exportar'));
+      logout();
+      A().login('ventas@vergara.pe', 'Ventas#2026');
+      assert(A().can('ventas.exportar'), 'Ahora puede descargar el Excel');
+      let msg = '';
+      try {
+        S().inventory.replenish();
+      } catch (e) {
+        msg = e.message;
+      }
+      assert(/permiso/.test(msg), 'Sin permiso de almacén, la reposición se rechaza');
+      logout();
+    } finally {
+      A().enforce = false;
+      logout();
+    }
+  });
+
+  test('Seguridad', 'Política de contraseñas', () => {
+    assert(A().validatePassword('corta').length > 0, 'Corta');
+    assert(A().validatePassword('sinmayuscula1').length > 0, 'Sin mayúscula');
+    equal(A().validatePassword('Segura2026').length, 0, 'Válida');
+  });
+
+  /* ---------- Excel y factura ---------- */
+  test('Excel', 'El archivo .xlsx es un ZIP válido con sus partes', () => {
+    const bytes = S().xlsx.build([{ name: 'Hoja', rows: [['a', 1, { v: 2, f: 'B1*2' }]] }]);
+    equal(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]), 'PK\u0003\u0004', 'Firma ZIP');
+    const tail = bytes.slice(-22);
+    equal(tail[0] | (tail[1] << 8) | (tail[2] << 16) | (tail[3] << 24), 0x06054b50, 'Fin de directorio central');
+    equal(tail[10] | (tail[11] << 8), 8, 'Ocho partes en el paquete');
+    equal(S().xlsx.crc32(Array.from('The quick brown fox jumps over the lazy dog', (c) => c.charCodeAt(0))), 0x414fa339, 'CRC-32');
+  });
+
+  test('Excel', 'El libro de ventas trae 4 hojas y los costos solo con permiso', () => {
+    const orders = S().orders.list({});
+    const sin = S().reports.salesWorkbook({ orders, includeCosts: false });
+    const con = S().reports.salesWorkbook({ orders, includeCosts: true });
+    equal(sin.map((s) => s.name).join(','), 'Resumen,Pedidos,Detalle,Por producto', 'Hojas');
+    const head = (wb) => wb[1].rows[3].map((c) => c.v);
+    assert(!head(sin).includes('Margen') && head(con).includes('Margen'), 'Columna de margen solo con costos');
+    const totalCell = con[1].rows[con[1].rows.length - 1][10];
+    close(totalCell.v, orders.reduce((s, o) => s + o.total, 0), 0.001, 'Total de la hoja Pedidos');
+  });
+
+  test('Factura', 'IGV 18 % y monto en letras', () => {
+    const r = S().reports;
+    const sp = r.split(118);
+    equal(sp.base, 100, 'Base');
+    equal(sp.igv, 18, 'IGV');
+    equal(r.amountInWords(350), 'TRESCIENTOS CINCUENTA CON 00/100 SOLES');
+    equal(r.amountInWords(1021.5), 'MIL VEINTIUNO CON 50/100 SOLES');
+    equal(r.amountInWords(21000), 'VEINTIÚN MIL CON 00/100 SOLES');
+    const inv = r.invoice(VIL.store.state.orders[0]);
+    close(inv.base + inv.igv, inv.total, 0.001, 'Base + IGV = total');
+    equal(inv.number, 'F001-00000001', 'Serie y número');
+  });
+
+  test('Google Maps', 'Rastreo: mapa incrustado, enlace oficial y hora estimada', () => {
+    const o = VIL.store.state.orders.find((x) => x.status === 'listo');
+    const t = S().tracking.order(o);
+    assert(t.embed.startsWith('https://maps.google.com/maps?') && t.embed.includes('output=embed'), 'Mapa incrustado');
+    assert(t.open.startsWith('https://www.google.com/maps/dir/?api=1'), 'Enlace oficial');
+    assert(t.seq >= 1 && t.seq <= t.totalStops && t.minutes > 0, 'Parada y tiempo estimado');
+    VIL.store.state.gps = { lat: -11.87, lng: -77.08, accuracy: 12, at: Date.now() };
+    equal(S().tracking.truck().source, 'gps', 'Usa el GPS del repartidor si está activo');
   });
 
   test('Recomendaciones', 'Sugiere productos complementarios que no están en el carrito', () => {

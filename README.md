@@ -24,6 +24,8 @@ Incluye **6 algoritmos de inteligencia artificial programados desde cero**, que 
 
 La página abre en la **Tienda Vergara**, con el estilo de las grandes tiendas en línea y la identidad de Vergara:
 
+- Catálogo con **marcas** (Costeño, Primor, Gloria, Don Vittorio, Inca Kola…) y **precio por kg / L / unidad**, como en los catálogos de supermercado. Las fotos reales se agregan en `img/productos/` (ver `img/productos/LEEME.md`); mientras tanto se muestra la ilustración de cada producto.
+
 - Cabecera con buscador por categoría, "Entregar en" (la bodega del cliente), cuenta y rol, pedidos y carrito.
 - Inicio con portada, "Comprar de nuevo", "Lo más vendido en Lima Norte" y **"Recomendado para tu bodega"** (IA).
 - Tarjetas con ilustración del producto, precio, "Más de N comprados el mes pasado" (ventas reales del histórico), fecha de entrega y stock visible.
@@ -33,7 +35,7 @@ La página abre en la **Tienda Vergara**, con el estilo de las grandes tiendas e
 
 ## Flujo de demostración
 
-1. **Cliente** (o **Ventas**, eligiendo la bodega en "Comprando para"): busque productos, agréguelos al carrito y confirme el pedido. El stock baja, el cliente recibe una notificación y la IA asigna un nivel de riesgo.
+1. **Cliente** (`losolivos@bodega.pe`) o **Ventas** (eligiendo la bodega en "Comprando para"): busque productos, agréguelos al carrito y confirme el pedido. El stock baja, el cliente recibe una notificación y la IA asigna un nivel de riesgo. Luego pruebe **Rastrear pedido** y **Ver factura**.
 2. **Almacén**: revise las alertas de reorden, pulse **Generar reposición (EOQ)**, registre movimientos por código de barras y marque el pedido como preparado en **Picking**.
 3. **Repartidor**: revise la ruta optimizada en el mapa, escriba quién recibe, firme en el recuadro, tome la foto y confirme la entrega.
 4. **Gerencia**: revise los 6 indicadores, la demanda proyectada y la pantalla **Inteligencia artificial**.
@@ -41,18 +43,38 @@ La página abre en la **Tienda Vergara**, con el estilo de las grandes tiendas e
 
 El botón **Reiniciar demostración** (en el acceso o en el dashboard) restaura los datos iniciales.
 
-## Roles y control de acceso
+## Cuentas registradas y seguridad
 
-| Rol | Pantallas | Acciones principales |
-|---|---|---|
-| Invitado | Tienda, detalle de producto, carrito | Explorar el catálogo y armar el carrito |
-| Cliente | Tienda, Mis pedidos, Asistente | Comprar, seguir sus pedidos y recibir notificaciones |
-| Ventas | Tienda, Pedidos del cliente, Panel de ventas | Registrar pedidos por cuenta del cliente; revisar y exportar ventas |
-| Almacén | Almacén | Registrar movimientos, generar reposición y preparar pedidos |
-| Repartidor | Distribución | Seguir la ruta del día y confirmar entregas |
-| Gerencia | Dashboard, IA, Ventas, Almacén, Distribución | Consultar indicadores y supervisar todas las operaciones |
+| Cuenta | Contraseña | Perfil | Puede ver y hacer |
+|---|---|---|---|
+| `gerencia@vergara.pe` | `Gerencia#2026` | Gerencia | Dashboard, IA, ventas con Excel y márgenes, almacén y reparto (solo lectura), **crear cuentas de personal y asignar permisos** |
+| `jefe.ventas@vergara.pe` | `JefeVentas#2026` | Jefe de ventas | Tienda, pedidos de clientes, panel de ventas, **Excel**, costos y márgenes, facturas, rastreo |
+| `ventas@vergara.pe` | `Ventas#2026` | Vendedor | Tienda, pedidos de clientes, panel de ventas, facturas y rastreo (sin Excel ni márgenes) |
+| `ventas2@vergara.pe` | `Ventas#2026` | Vendedor (personalizado) | Igual que vendedor, pero Gerencia le quitó facturas y rastreo |
+| `almacen@vergara.pe` | `Almacen#2026` | Almacenero | Inventario, código de barras, picking y reposición EOQ |
+| `reparto@vergara.pe` | `Reparto#2026` | Repartidor | Ruta del día, Google Maps, compartir GPS y confirmar entregas |
+| `losolivos@bodega.pe` (y 17 bodegas más) | `Bodega#2026` | Cliente | Tienda, sus pedidos, rastreo, sus facturas y asistente |
 
-Si un rol intenta abrir una pantalla que no le corresponde (por ejemplo, escribiendo la dirección), se le redirige a la suya.
+**Seguridad del inicio de sesión**
+
+- Contraseñas guardadas solo como **hash SHA-256 con sal y 1000 iteraciones** (nunca en texto plano).
+- Mensaje genérico ante error ("Usuario o contraseña incorrectos") para no revelar qué cuentas existen.
+- **Bloqueo de la cuenta por 2 minutos tras 5 intentos fallidos**, con cuenta regresiva.
+- **Cierre automático de la sesión tras 15 minutos sin actividad.**
+- Política de contraseñas (8+ caracteres, mayúscula, minúscula y número) y **cambio obligatorio de la contraseña temporal** en el primer ingreso.
+- **Bitácora de accesos**: ingresos, intentos fallidos, bloqueos, accesos denegados, cambios de permisos y descargas de Excel.
+- Control de acceso por **permisos de cada cuenta** (no solo por rol): en las pantallas, en cada pedido o factura (un cliente solo ve los suyos) y en los servicios (por ejemplo, la reposición EOQ se rechaza sin permiso).
+
+**Gerencia administra al personal** (pantalla *Usuarios y permisos*): crea cuentas de vendedores, jefes de ventas, almaceneros, repartidores y gerentes con contraseña temporal; marca o desmarca permisos de cada persona; desactiva, desbloquea o restablece contraseñas; ve la matriz de permisos por perfil y la bitácora. **No puede crear ni modificar cuentas de clientes.**
+
+> En el prototipo la seguridad corre en el navegador. En producción la validación se hace en el servidor (API REST con JWT), como indica el informe.
+
+## Rastreo con Google Maps, Excel y factura
+
+- **Rastrear pedido**: mapa de Google Maps con el camino del repartidor a la bodega, hora estimada de llegada, número de parada y paradas antes de la suya. Si el repartidor pulsa **"Compartir mi ubicación (GPS)"**, el mapa usa su ubicación real del celular.
+- **Distribución**: navegación con Google Maps a la siguiente parada y botón para abrir la **ruta completa** (orden A*) en la app de Google Maps.
+- **Excel de ventas (.xlsx real)**: 4 hojas (*Resumen, Pedidos, Detalle, Por producto*) con formato de moneda, encabezados fijos, filtros, **fórmulas** (IGV, totales, % de ventas, cobertura) y, solo para cuentas con permiso, **costos y márgenes**. Respeta el filtro del panel. Generado sin librerías; se verificaron sus 162 fórmulas en LibreOffice.
+- **Factura electrónica** (representación impresa): serie F001, IGV 18 %, valor y precio unitario, **monto en letras** y botón *Imprimir o guardar PDF*. Documento de demostración, sin valor tributario (RUC ficticios).
 
 ## Reglas de negocio implementadas
 
@@ -97,10 +119,12 @@ css/                    base.css (colores, modo claro/oscuro) · layout.css · c
 js/ml/                  Capa de Machine Learning: regression, astar, kmeans, dbscan, decisionTree, svm, knn, utils
 js/data.js              Capa de Datos: productos, clientes, roles, parámetros e histórico de 12 meses
 js/state.js             Estado de la aplicación (se guarda en el navegador)
-js/services/            Capa de Servicios: inventario, pedidos, carrito y catálogo, rutas, predicción,
-                        analítica, chatbot, notificaciones, exportación y almacenamiento
-js/views/               Capa de Vistas: acceso, tienda, producto, carrito, pedidos, asistente, ventas,
-                        almacén, distribución, dashboard e IA
+js/services/            Capa de Servicios: seguridad (cuentas, permisos, SHA-256), inventario, pedidos,
+                        carrito y catálogo, rutas, rastreo (Google Maps y GPS), predicción, analítica,
+                        reportes (Excel .xlsx y factura), chatbot, notificaciones y almacenamiento
+js/views/               Capa de Vistas: acceso, tienda, producto, carrito, pedidos, rastreo, factura,
+                        mi cuenta, usuarios y permisos, asistente, ventas, almacén, distribución,
+                        dashboard e IA
 js/ui.js                Formato, íconos, mensajes y gráficos SVG
 js/main.js              Menú por rol, control de acceso y renderizado
 tests/                  Casos de prueba y ejecutor para Node
@@ -109,7 +133,7 @@ tests/                  Casos de prueba y ejecutor para Node
 ## Pruebas
 
 - **Navegador:** abra `tests.html` (también hay un acceso desde la pantalla *Inteligencia artificial*).
-- **Terminal:** `npm test`. Se ejecutan **39 pruebas** de los 6 algoritmos y de las reglas de negocio.
+- **Terminal:** `npm test`. Se ejecutan **53 pruebas** de los 6 algoritmos y de las reglas de negocio.
 - **Integración continua:** GitHub Actions ejecuta las pruebas en cada `push` y, si pasan, publica la página (`.github/workflows/tests.yml`).
 
 ## Publicación en GitHub Pages
@@ -129,7 +153,8 @@ La página se publica gratis con **GitHub Pages** en https://tonymontana1256.git
 | Chatbot | Intención por palabras clave | Procesamiento de lenguaje natural vía WhatsApp |
 | Notificaciones | Mensajes en pantalla | Correo electrónico y WhatsApp |
 | Foto y firma de entrega | Cámara del celular y firma en pantalla (se guardan en el navegador) | Almacenamiento en AWS S3 |
-| Datos y seguridad | Navegador (localStorage), roles simulados | PostgreSQL, API REST con JWT y autenticación real |
+| Datos y seguridad | Cuentas con contraseña cifrada, permisos por cuenta y bitácora en el navegador | PostgreSQL, API REST con JWT y autenticación en el servidor |
+| Rastreo | Google Maps incrustado y GPS del celular del repartidor | GPS continuo del vehículo y API de Google Maps con clave |
 
 ---
 Equipo: Espinoza Cuadros, Rodrigo Diego · Pacheco Farfan, Moris Antony · Saldaña León, Flavio Miguel · Santa Cruz Almeyda, José Leonardo — Lima, Perú, 2026.

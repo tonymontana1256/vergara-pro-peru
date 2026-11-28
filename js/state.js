@@ -6,7 +6,7 @@
   'use strict';
   const VIL = (globalThis.VIL = globalThis.VIL || {});
   const KEY = 'vergara-il:state';
-  const VERSION = 3;
+  const VERSION = 4;
   const MIN = 60000;
 
   const listeners = new Set();
@@ -20,6 +20,8 @@
       const saved = VIL.services.storage.get(KEY);
       this.state = saved && saved.version === VERSION ? saved : this.seed(now);
       this._index();
+      // los pedidos iniciales también reciben la clasificación de riesgo de la IA
+      if (VIL.services.analytics) this.state.orders.forEach((o) => !o.risk && (o.risk = VIL.services.analytics.classify(o)));
       return this;
     },
 
@@ -29,7 +31,9 @@
       const state = {
         version: VERSION,
         createdAt: now,
-        session: { role: null, clientId: null },
+        session: { user: null, role: null, clientId: null, loginAt: null, lastActive: null },
+        security: { failures: {}, accounts: {}, audit: [] },
+        gps: null,
         stock: Object.fromEntries(products.map((p) => [p.id, p.stock])),
         orders: [],
         movements: [],
@@ -100,9 +104,13 @@
     },
 
     reset() {
-      const session = this.state ? this.state.session : { role: null, clientId: null };
+      const prev = this.state;
       this.state = this.seed(Date.now());
-      this.state.session = session;
+      // se conserva la sesión solo si la cuenta sigue existiendo en los datos iniciales
+      if (prev && prev.session.user && VIL.data.accounts.some((a) => a.user === prev.session.user)) {
+        this.state.session = prev.session;
+        this.state.security.audit = prev.security ? prev.security.audit : [];
+      }
       if (VIL.services.forecast) VIL.services.forecast.invalidate();
       if (VIL.services.analytics) VIL.services.analytics.invalidate();
       this.commit();
